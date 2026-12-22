@@ -4,8 +4,12 @@
 use crate::ranges::Ranges;
 
 pub struct Outgoing {
-    /// The bytes from `base` on that weren't all acknowledged yet.
+    /// The bytes from `base` on that weren't all acknowledged yet, after `gone` bytes that
+    /// were. Those are dropped only once they are more than half of the vector: dropping
+    /// them moves all the others, and with megabytes waiting, doing that for each
+    /// acknowledgement takes seconds.
     data: Vec<u8>,
+    gone: usize,
     base: u64,
     /// Up to where bytes were sent at least once.
     sent: u64,
@@ -30,6 +34,7 @@ impl Outgoing {
     pub fn new() -> Outgoing {
         Outgoing {
             data: Vec::new(),
+            gone: 0,
             base: 0,
             sent: 0,
             acked: Ranges::new(),
@@ -42,7 +47,7 @@ impl Outgoing {
 
     /// The offset after the last byte that was given.
     pub fn end(&self) -> u64 {
-        self.base.saturating_add(self.data.len() as u64)
+        self.base.saturating_add(self.waiting() as u64)
     }
 
     pub fn sent(&self) -> u64 {
@@ -51,7 +56,15 @@ impl Outgoing {
 
     /// How many bytes wait to be acknowledged, sent or not.
     pub fn waiting(&self) -> usize {
-        self.data.len()
+        self.data.len().saturating_sub(self.gone)
+    }
+
+    /// The bytes that wait between two offsets.
+    fn copy(&self, low: u64, high: u64) -> Option<Vec<u8>> {
+        let from = low.saturating_sub(self.base) as usize;
+        let to = high.saturating_sub(self.base) as usize;
+        let data = self.data.get(self.gone..)?.get(from..to)?;
+        Some(data.to_vec())
     }
 
     pub fn push(&mut self, bytes: &[u8]) {
@@ -70,7 +83,7 @@ impl Outgoing {
 
     /// Whether all bytes and the end were acknowledged.
     pub fn is_done(&self) -> bool {
-        self.fin && self.fin_acked && self.data.is_empty()
+        self.fin && self.fin_acked && self.waiting() == 0
     }
 
     /// Whether there is something to send: bytes to send again, new bytes up to `limit`,
@@ -98,9 +111,7 @@ impl Outgoing {
                 return self.next_new(room, limit);
             }
             self.lost.remove_below(high);
-            let from = low.saturating_sub(self.base) as usize;
-            let to = high.saturating_sub(self.base) as usize;
-            let data = self.data.get(from..to)?.to_vec();
+            let data = self.copy(low, high)?;
             let fin = self.fin && high == self.end();
             if fin {
                 self.fin_sent = true;
@@ -118,9 +129,7 @@ impl Outgoing {
         let end = self.end();
         let high = end.min(limit).min(self.sent.saturating_add(room as u64));
         if high > self.sent {
-            let from = self.sent.saturating_sub(self.base) as usize;
-            let to = high.saturating_sub(self.base) as usize;
-            let data = self.data.get(from..to)?.to_vec();
+            let data = self.copy(self.sent, high)?;
             let offset = self.sent;
             self.sent = high;
             let fin = self.fin && high == end;
@@ -150,8 +159,13 @@ impl Outgoing {
         if let Some((low, high)) = self.acked.lowest() {
             if low <= self.base && high > self.base {
                 let count = high.saturating_sub(self.base) as usize;
-                let count = count.min(self.data.len());
-                self.data = self.data.split_off(count);
+                let count = count.min(self.waiting());
+                self.gone = self.gone.saturating_add(count);
+                if self.gone > self.data.len() / 2 {
+                    let gone = self.gone.min(self.data.len());
+                    self.data = self.data.split_off(gone);
+                    self.gone = 0;
+                }
                 self.base = self.base.saturating_add(count as u64);
                 self.acked.remove_below(self.base);
                 self.lost.remove_below(self.base);

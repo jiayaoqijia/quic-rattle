@@ -42,6 +42,8 @@ FAULTS = [
     ("quic", "endpoint.rs", "an underflow", [
         ("        let length = token.len().checked_sub(16)?;\n        let (body, tag) = token.split_at_checked(length)?;",
          "        let length = token.len() - 16;\n        let (body, tag) = token.split_at_checked(length)?;")]),
+    ("quic", "outgoing.rs", "an underflow", [
+        ("self.data.len().saturating_sub(self.gone)", "self.data.len() - self.gone")]),
     ("p2p_quic", "connection.rs", "an index past the end", [
         ("                let protocol = match known.get(place) {\n                    Some(protocol) => protocol.clone(),\n                    None => Vec::new(),\n                };",
          "                let protocol = known[place].clone();")]),

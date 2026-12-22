@@ -1207,3 +1207,36 @@ fn memory_stays_bounded_under_a_flood_of_small_frames() {
     assert!(sizes.iter().all(|size| *size <= 1200));
     assert!(!net.server().is_closing());
 }
+
+#[test]
+fn acknowledging_costs_no_more_with_more_waiting() {
+    // Moving all that waits for each acknowledgement took over five seconds here, and stopped a
+    // node's network for as long. Now it takes a small part of one.
+    let mut out = crate::outgoing::Outgoing::new();
+    let bytes: Vec<u8> = (0..32usize << 20).map(|i| (i % 251) as u8).collect();
+    out.push(&bytes);
+    let start = std::time::Instant::now();
+    let mut before: Option<crate::outgoing::Piece> = None;
+    let mut count = 0;
+    while let Some(piece) = out.next(1300, u64::MAX) {
+        let from = piece.offset as usize;
+        assert!(bytes.get(from..from + piece.data.len()) == Some(&piece.data[..]));
+        count += piece.data.len();
+        // The second of two pieces first, so that a gap is there each time.
+        match before.take() {
+            Some(first) => {
+                out.on_ack(piece.offset, piece.data.len() as u64, false);
+                out.on_ack(first.offset, first.data.len() as u64, false);
+            }
+            None => before = Some(piece),
+        }
+    }
+    if let Some(last) = before {
+        out.on_lost(last.offset, last.data.len() as u64, false);
+        let again = out.next(1300, u64::MAX).unwrap();
+        assert!(again.offset == last.offset && again.data == last.data);
+        out.on_ack(again.offset, again.data.len() as u64, false);
+    }
+    assert!(count == bytes.len() && out.waiting() == 0);
+    assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+}
