@@ -23,7 +23,9 @@ grep -rnE "\b(unsafe|extern)\b" --include='*.rs' --include='*.rt' crates
 grep -L '^#!\[total\]' crates/*/src/total.rt
 ```
 
-The proofs are checked by `bazel build //...`, which fails if one doesn't hold. The crates
+`tools/break_proofs.py` breaks the code in 11 places and shows that the build refuses each, and
+makes 2 harmless changes that it accepts. The proofs are checked by `bazel build //...`, which
+fails if one doesn't hold. The crates
 below these, in tls-rattle, libp2p-rattle and Rattle's library, have their own proofs, which
 the same build checks.
 
