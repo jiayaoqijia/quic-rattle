@@ -148,7 +148,8 @@ impl Keys {
             Suite::ChaCha20 => HeaderKey::ChaCha(array_32(&hp)),
             _ => {
                 let mut aes = AES_KEY::new();
-                if AES_set_encrypt_key(&hp, 8 * hp.len(), &mut aes) != 0 {
+                let bits = if hp.len() == 32 { 256 } else { 128 };
+                if AES_set_encrypt_key(&hp, bits, &mut aes) != 0 {
                     return None;
                 }
                 HeaderKey::Aes(aes)
