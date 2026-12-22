@@ -79,6 +79,7 @@ fn main() {
         most_streams: 128,
         datagram_size: 1350,
     };
+    println!("this probe is {}", key.public().peer_id().text());
     let started = Instant::now();
     let mut connection = Connection::dial(
         &tls_identity,
@@ -111,7 +112,7 @@ fn main() {
             {
                 Ok(more) => events.extend(more),
                 Err(error) => {
-                    println!("failed: {error:?}");
+                    println!("{} ms: failed: {error:?}", started.elapsed().as_millis());
                     std::process::exit(1);
                 }
             },
@@ -120,7 +121,7 @@ fn main() {
         match connection.tick(now()) {
             Ok(more) => events.extend(more),
             Err(error) => {
-                println!("failed: {error:?}");
+                println!("{} ms: failed: {error:?}", started.elapsed().as_millis());
                 std::process::exit(1);
             }
         }
@@ -193,8 +194,14 @@ fn main() {
                         }
                     }
                 }
-                Event::Refused(stream) => println!("stream {stream} refused"),
-                Event::Reset(stream) => println!("stream {stream} reset"),
+                Event::Refused(stream) => println!(
+                    "{} ms: stream {stream} refused",
+                    started.elapsed().as_millis()
+                ),
+                Event::Reset(stream) => println!(
+                    "{} ms: stream {stream} reset",
+                    started.elapsed().as_millis()
+                ),
                 other => {
                     let _ = other;
                 }

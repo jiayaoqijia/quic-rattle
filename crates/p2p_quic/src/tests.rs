@@ -1,3 +1,4 @@
+use crate::connection::id_of;
 use crate::*;
 use p2p_address::SecretKey;
 use p2p_connection::Event;
@@ -315,6 +316,29 @@ fn a_stream_agrees_on_a_protocol_and_carries_bytes() {
             .contains(&Event::Data(number, b"pong".to_vec()))
     );
     assert!(pair.client_events.contains(&Event::Finished(number)));
+}
+
+#[test]
+fn an_answer_comes_whole_when_the_other_side_stops_reading() {
+    // As go-libp2p ends an answer: its data, its end, and STOP_SENDING for the request.
+    let mut pair = Pair::new(None);
+    pair.run(100);
+    let number = pair.client.open(vec![PING.to_vec()]).unwrap();
+    assert!(pair.client.send(number, b"ping"));
+    pair.run(100);
+    assert!(pair.server().send(number, b"pong"));
+    pair.server().finish(number);
+    pair.server().quic.stop(id_of(number), 0);
+    pair.run(100);
+    assert!(
+        pair.client_events
+            .contains(&Event::Data(number, b"pong".to_vec()))
+    );
+    assert!(pair.client_events.contains(&Event::Finished(number)));
+    assert!(!pair.client_events.contains(&Event::Reset(number)));
+    // Nothing more can be sent on it, and the stream is gone on both sides.
+    assert!(!pair.client.send(number, b"more"));
+    assert_eq!(pair.client.stream_count(), 0);
 }
 
 #[test]

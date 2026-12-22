@@ -47,7 +47,7 @@ fn number_of(id: u64) -> Option<u32> {
     Some(number as u32)
 }
 
-fn id_of(number: u32) -> u64 {
+pub(crate) fn id_of(number: u32) -> u64 {
     let number = number as u64;
     (number >> 1) * 4 + (number & 1)
 }
@@ -71,7 +71,7 @@ fn quic_level(level: tls::Level) -> Level {
 const LEVELS: [Level; 3] = [Level::Initial, Level::Handshake, Level::Application];
 
 pub struct Connection {
-    quic: quic::Connection,
+    pub(crate) quic: quic::Connection,
     tls: Handshake,
     dialed: bool,
     expected: Option<PeerId>,
@@ -410,7 +410,34 @@ impl Connection {
                     None => {}
                 }
             }
-            quic::Event::Reset(id, _) | quic::Event::Stopped(id, _) => {
+            // The other side reads no more, but may still send: go-libp2p does so at the
+            // end of each answer. Before both sides agree on a protocol, that is a refusal.
+            quic::Event::Stopped(id, _) => {
+                let state = match self.stream_of(id) {
+                    Some(stream) if stream.negotiation.is_none() => {
+                        stream.finished = true;
+                        Some((stream.number, true))
+                    }
+                    Some(stream) => Some((stream.number, false)),
+                    None => None,
+                };
+                match state {
+                    Some((number, true)) => self.remove_if_over(number),
+                    Some((number, false)) => {
+                        let ours = self
+                            .stream(number)
+                            .map(|stream| stream.ours)
+                            .unwrap_or(false);
+                        self.remove(number);
+                        self.quic.reset(id, 0);
+                        if ours {
+                            self.events.push(Event::Reset(number));
+                        }
+                    }
+                    None => {}
+                }
+            }
+            quic::Event::Reset(id, _) => {
                 let known = match self.stream_of(id) {
                     Some(stream) => {
                         Some((stream.number, stream.negotiation.is_none() || stream.ours))
@@ -560,6 +587,12 @@ impl Connection {
     /// Says that so many bytes of a stream were used, so that more may come.
     pub fn consumed(&mut self, number: u32, size: usize) {
         self.quic.consumed(id_of(number), size);
+    }
+
+    /// How many streams are kept.
+    #[cfg(test)]
+    pub(crate) fn stream_count(&self) -> usize {
+        self.streams.len()
     }
 
     /// Ends this side's half of a stream.

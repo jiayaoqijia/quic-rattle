@@ -1233,6 +1233,22 @@ impl Connection {
         self.forget_by_id(id);
     }
 
+    /// Asks the other side to stop sending on a stream, and drops what still comes on it.
+    /// This side's own half goes on (RFC 9000, section 3.5).
+    pub fn stop(&mut self, id: u64, code: u64) {
+        if let Some(stream) = self.streams.iter_mut().find(|stream| stream.id == id) {
+            if !stream.reset_received && !stream.recv.is_done() && stream.stop_code.is_none() {
+                stream.stop_code = Some(code);
+                stream.stop_wanted = true;
+            }
+            if !stream.told_end {
+                stream.told_end = true;
+                stream.reset_received = true;
+                stream.recv.clear();
+            }
+        }
+    }
+
     /// The user is done with `count` bytes of a stream, which lets more come.
     pub fn consumed(&mut self, id: u64, count: usize) {
         let window = self.config.stream_window;

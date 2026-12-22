@@ -526,15 +526,15 @@ pub fn put_ack(out: &mut Vec<u8>, ack: &Ack) {
             break;
         }
         low = next_low;
-        good += 1;
+        good = good.saturating_add(1);
     }
     put_varint(out, if ack.ecn.is_some() { ACK_ECN } else { ACK });
     put_varint(out, first_high);
     put_varint(out, ack.delay);
-    put_varint(out, (good - 1) as u64);
+    put_varint(out, good.saturating_sub(1) as u64);
     put_varint(out, first_high.saturating_sub(first_low));
     let mut smallest = first_low;
-    for &(next_low, next_high) in ack.ranges.iter().skip(1).take(good - 1) {
+    for &(next_low, next_high) in ack.ranges.iter().skip(1).take(good.saturating_sub(1)) {
         put_varint(out, smallest.saturating_sub(next_high).saturating_sub(2));
         put_varint(out, next_high.saturating_sub(next_low));
         smallest = next_low;
