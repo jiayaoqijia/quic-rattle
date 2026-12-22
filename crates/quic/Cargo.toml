@@ -1,0 +1,13 @@
+[package]
+name = "quic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+quic_crypto = { path = "../quic_crypto" }
+quic_wire = { path = "../quic_wire" }

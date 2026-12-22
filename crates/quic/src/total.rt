@@ -1,0 +1,21 @@
+// The crate's root in the builds with proofs, where `lib.rs` can't say this: all
+// functions here end, and none of them panics.
+
+#![dialect(Rust)]
+#![total]
+#![targets("x86_64-linux")]
+
+mod connection;
+mod endpoint;
+mod incoming;
+mod outgoing;
+mod ranges;
+mod recovery;
+mod space;
+mod stream;
+
+pub use connection::{Accepted, Config, Connection, Ending, Event, Fault, MIN_DATAGRAM, MOST_CRYPTO};
+pub use endpoint::{CID_LENGTH, Endpoint, MOST_ROUTES, Route};
+pub use quic_crypto::Suite;
+pub use quic_wire::{ConnectionId, codes};
+pub use space::Level;

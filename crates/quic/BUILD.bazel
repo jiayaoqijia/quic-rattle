@@ -1,0 +1,12 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "quic",
+    root = "src/total.rt",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//crates/quic_crypto",
+        "//crates/quic_wire",
+        "@rattle//library/std",
+    ],
+)
