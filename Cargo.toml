@@ -13,7 +13,8 @@ license = "GPL-3.0-only"
 publish = false
 
 # libp2p at the commit that eth-cl-rattle has, so that both share its types. tls-rattle
-# isn't published yet, and is found next to this repository.
+# isn't published yet, and is found next to this repository, at commit
+# 19b553b0aaa5b50e0398261d2bd06c5f769d7c11, as in eth-cl-rattle.
 [workspace.dependencies]
 multistream = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
 identify = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
