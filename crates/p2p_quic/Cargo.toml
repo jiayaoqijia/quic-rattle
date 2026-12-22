@@ -15,3 +15,6 @@ p2p_connection = { workspace = true }
 quic = { path = "../quic" }
 tls = { workspace = true }
 tls_x509 = { workspace = true }
+
+[dev-dependencies]
+identify = { workspace = true }

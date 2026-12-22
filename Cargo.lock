@@ -38,6 +38,15 @@ name = "hmac_sha2"
 version = "0.1.0"
 
 [[package]]
+name = "identify"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+dependencies = [
+ "p2p_address",
+ "p2p_wire",
+]
+
+[[package]]
 name = "mplex"
 version = "0.1.0"
 source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
@@ -91,6 +100,7 @@ dependencies = [
 name = "p2p_quic"
 version = "0.1.0"
 dependencies = [
+ "identify",
  "multistream",
  "p2p_address",
  "p2p_connection",
