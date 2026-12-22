@@ -1,7 +1,7 @@
 // What a server signs for itself, so that it can check it later without keeping state:
 // tokens for addresses, and the tokens of stateless resets.
 
-use hmac_sha2::HMAC_SHA256;
+use tls_hmac::HMAC_SHA256;
 
 /// HMAC-SHA-256 of `data` under `key`.
 pub fn mac(key: &[u8; 32], data: &[u8]) -> [u8; 32] {

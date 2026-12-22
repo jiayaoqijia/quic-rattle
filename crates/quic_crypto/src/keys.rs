@@ -1,11 +1,11 @@
 // The keys of QUIC's packets (RFC 9001, section 5): each comes from a secret of TLS, or
 // for Initial packets from the client's first connection id, through HKDF-Expand-Label.
 
-use aes_core::{AES_KEY, AES_encrypt, AES_set_encrypt_key};
-use aes_gcm::{AES_GCM_KEY, AES_GCM_open, AES_GCM_seal};
-use chacha::chacha20_block;
-use chacha20_poly1305::{ChaCha20_Poly1305_open, ChaCha20_Poly1305_seal};
-use hkdf_sha2::{HKDF_SHA256_Expand, HKDF_SHA256_Extract, HKDF_SHA384_Expand};
+use tls_aes_core::{AES_KEY, AES_encrypt, AES_set_encrypt_key};
+use tls_aes_gcm::{AES_GCM_KEY, AES_GCM_open, AES_GCM_seal};
+use tls_chacha::chacha20_block;
+use tls_chacha20_poly1305::{ChaCha20_Poly1305_open, ChaCha20_Poly1305_seal};
+use tls_hkdf::{HKDF_SHA256_Expand, HKDF_SHA256_Extract, HKDF_SHA384_Expand};
 
 /// The salt of Initial packets in QUIC version 1.
 const INITIAL_SALT: [u8; 20] = [

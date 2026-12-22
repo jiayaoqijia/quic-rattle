@@ -5,12 +5,12 @@ rattle_library(
     root = "src/total.rt",
     visibility = ["//visibility:public"],
     deps = [
-        "@openssl_rattle//crypto/aes_core",
-        "@openssl_rattle//crypto/aes_gcm",
-        "@openssl_rattle//crypto/chacha",
-        "@openssl_rattle//crypto/chacha20_poly1305",
-        "@openssl_rattle//crypto/hkdf_sha2",
-        "@openssl_rattle//crypto/hmac_sha2",
+        "@tls_rattle//crates/tls_aes_core",
+        "@tls_rattle//crates/tls_aes_gcm",
+        "@tls_rattle//crates/tls_chacha",
+        "@tls_rattle//crates/tls_chacha20_poly1305",
+        "@tls_rattle//crates/tls_hkdf",
+        "@tls_rattle//crates/tls_hmac",
         "@rattle//library/std",
     ],
 )

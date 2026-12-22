@@ -9,9 +9,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-aes_core = { path = "../../plain/aes_core" }
-aes_gcm = { path = "../../plain/aes_gcm" }
-chacha = { path = "../../plain/chacha" }
-chacha20_poly1305 = { path = "../../plain/chacha20_poly1305" }
-hkdf_sha2 = { path = "../../plain/hkdf_sha2" }
-hmac_sha2 = { path = "../../plain/hmac_sha2" }
+tls_aes_core = { workspace = true }
+tls_aes_gcm = { workspace = true }
+tls_chacha = { workspace = true }
+tls_chacha20_poly1305 = { workspace = true }
+tls_hkdf = { workspace = true }
+tls_hmac = { workspace = true }

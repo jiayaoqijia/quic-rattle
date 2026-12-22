@@ -210,12 +210,12 @@ fn read_body(kind: u64, bytes: &[u8]) -> Option<(Frame, &[u8])> {
     match kind {
         PADDING => {
             // Many bytes of padding make one frame.
-            let mut count = 0;
+            let mut count = 0usize;
             for byte in bytes {
                 if *byte != 0 {
                     break;
                 }
-                count += 1;
+                count = count.saturating_add(1);
             }
             let (_, rest) = bytes.split_at_checked(count)?;
             Some((Frame::Padding, rest))

@@ -4,7 +4,6 @@
 resolver = "3"
 members = [
     "crates/*",
-    "plain/*",
 ]
 
 [workspace.package]
@@ -22,6 +21,12 @@ p2p_address = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b5
 p2p_connection = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
 tls = { path = "../tls-rattle/crates/tls" }
 tls_x509 = { path = "../tls-rattle/crates/tls_x509" }
+tls_aes_core = { path = "../tls-rattle/crates/tls_aes_core" }
+tls_aes_gcm = { path = "../tls-rattle/crates/tls_aes_gcm" }
+tls_chacha = { path = "../tls-rattle/crates/tls_chacha" }
+tls_chacha20_poly1305 = { path = "../tls-rattle/crates/tls_chacha20_poly1305" }
+tls_hkdf = { path = "../tls-rattle/crates/tls_hkdf" }
+tls_hmac = { path = "../tls-rattle/crates/tls_hmac" }
 
 [profile.release]
 overflow-checks = true

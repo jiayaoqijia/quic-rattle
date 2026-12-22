@@ -3,39 +3,9 @@
 version = 4
 
 [[package]]
-name = "aes_core"
-version = "0.1.0"
-
-[[package]]
-name = "aes_gcm"
-version = "0.1.0"
-dependencies = [
- "aes_core",
-]
-
-[[package]]
-name = "chacha"
-version = "0.1.0"
-
-[[package]]
-name = "chacha20_poly1305"
-version = "0.1.0"
-
-[[package]]
 name = "chacha20_poly1305"
 version = "0.1.0"
 source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
-
-[[package]]
-name = "hkdf_sha2"
-version = "0.1.0"
-dependencies = [
- "hmac_sha2",
-]
-
-[[package]]
-name = "hmac_sha2"
-version = "0.1.0"
 
 [[package]]
 name = "identify"
@@ -67,7 +37,7 @@ name = "noise"
 version = "0.1.0"
 source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
 dependencies = [
- "chacha20_poly1305 0.1.0 (git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb)",
+ "chacha20_poly1305",
  "p2p_address",
  "p2p_sha256",
  "p2p_wire",
@@ -136,12 +106,12 @@ dependencies = [
 name = "quic_crypto"
 version = "0.1.0"
 dependencies = [
- "aes_core",
- "aes_gcm",
- "chacha",
- "chacha20_poly1305 0.1.0",
- "hkdf_sha2",
- "hmac_sha2",
+ "tls_aes_core",
+ "tls_aes_gcm",
+ "tls_chacha",
+ "tls_chacha20_poly1305",
+ "tls_hkdf",
+ "tls_hmac",
 ]
 
 [[package]]
