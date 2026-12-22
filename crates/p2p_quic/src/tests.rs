@@ -280,6 +280,18 @@ fn two_nodes_prove_who_they_are() {
 }
 
 #[test]
+fn both_sides_prefer_the_fast_cipher() {
+    // The client's offer and the server's choice each have to put it first, since the other
+    // node may be of another kind.
+    assert!(super::connection::suites().first() == Some(&tls::Suite::ChaCha20Poly1305));
+    let mut pair = Pair::new(None);
+    pair.run(100);
+    assert!(pair.client.is_ready() && pair.server().is_ready());
+    assert!(pair.client.suite() == Some(tls::Suite::ChaCha20Poly1305));
+    assert!(pair.server().suite() == Some(tls::Suite::ChaCha20Poly1305));
+}
+
+#[test]
 fn a_stream_agrees_on_a_protocol_and_carries_bytes() {
     let mut pair = Pair::new(None);
     pair.run(100);
