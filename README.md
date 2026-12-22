@@ -74,8 +74,8 @@ the probe doesn't. They talk to eth-cl-rattle's node, which does.
 
 ## Proofs
 
-These need Rattle, which runs on x86-64 Linux. With Rattle checked out next to this folder, and
-tls-rattle as well:
+These need Rattle, which runs on x86-64 Linux. With Rattle checked out next to this folder, at
+the commit that [MODULE.bazel](MODULE.bazel) names:
 
 ```sh
 bazel build //...

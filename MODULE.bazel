@@ -22,13 +22,12 @@ git_override(
     remote = "https://github.com/jiayaoqijia/libp2p-rattle.git",
 )
 
-# TLS 1.3 isn't published yet: it is found next to this repository, as Rattle is. Its
-# crates of AES, AES-GCM, ChaCha20, ChaCha20-Poly1305, HMAC and HKDF are openssl-rattle's,
-# under names that don't clash with libp2p-rattle's, and the packets are protected with
-# them too.
-# tls-rattle at commit 19b553b0aaa5b50e0398261d2bd06c5f769d7c11.
+# TLS 1.3, at the commit that eth-cl-rattle has too. Its crates of AES, AES-GCM, ChaCha20,
+# ChaCha20-Poly1305, HMAC and HKDF are openssl-rattle's, under names that don't clash with
+# libp2p-rattle's, and the packets are protected with them too.
 bazel_dep(name = "tls_rattle")
-local_path_override(
+git_override(
     module_name = "tls_rattle",
-    path = "../tls-rattle",
+    commit = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11",
+    remote = "https://github.com/jiayaoqijia/tls-rattle.git",
 )

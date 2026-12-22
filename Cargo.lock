@@ -121,6 +121,7 @@ version = "0.1.0"
 [[package]]
 name = "tls"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 dependencies = [
  "tls_crypto",
  "tls_signatures",
@@ -131,10 +132,12 @@ dependencies = [
 [[package]]
 name = "tls_aes_core"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 
 [[package]]
 name = "tls_aes_gcm"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 dependencies = [
  "tls_aes_core",
 ]
@@ -142,14 +145,17 @@ dependencies = [
 [[package]]
 name = "tls_chacha"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 
 [[package]]
 name = "tls_chacha20_poly1305"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 
 [[package]]
 name = "tls_crypto"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 dependencies = [
  "tls_aes_core",
  "tls_aes_gcm",
@@ -164,6 +170,7 @@ dependencies = [
 [[package]]
 name = "tls_hkdf"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 dependencies = [
  "tls_hmac",
 ]
@@ -171,6 +178,7 @@ dependencies = [
 [[package]]
 name = "tls_hmac"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 dependencies = [
  "tls_sha256",
  "tls_sha512",
@@ -179,14 +187,17 @@ dependencies = [
 [[package]]
 name = "tls_sha256"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 
 [[package]]
 name = "tls_sha512"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 
 [[package]]
 name = "tls_signatures"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 dependencies = [
  "tls_sha256",
  "tls_sha512",
@@ -195,10 +206,12 @@ dependencies = [
 [[package]]
 name = "tls_x25519"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 
 [[package]]
 name = "tls_x509"
 version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=19b553b0aaa5b50e0398261d2bd06c5f769d7c11#19b553b0aaa5b50e0398261d2bd06c5f769d7c11"
 dependencies = [
  "tls_signatures",
 ]

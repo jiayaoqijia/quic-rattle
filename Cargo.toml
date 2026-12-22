@@ -12,22 +12,21 @@ edition = "2024"
 license = "GPL-3.0-only"
 publish = false
 
-# libp2p at the commit that eth-cl-rattle has, so that both share its types. tls-rattle
-# isn't published yet, and is found next to this repository, at commit
-# 19b553b0aaa5b50e0398261d2bd06c5f769d7c11, as in eth-cl-rattle.
+# libp2p and TLS at the commits that eth-cl-rattle has, so that both share their types.
+# MODULE.bazel names the same ones.
 [workspace.dependencies]
 multistream = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
 identify = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
 p2p_address = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
 p2p_connection = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
-tls = { path = "../tls-rattle/crates/tls" }
-tls_x509 = { path = "../tls-rattle/crates/tls_x509" }
-tls_aes_core = { path = "../tls-rattle/crates/tls_aes_core" }
-tls_aes_gcm = { path = "../tls-rattle/crates/tls_aes_gcm" }
-tls_chacha = { path = "../tls-rattle/crates/tls_chacha" }
-tls_chacha20_poly1305 = { path = "../tls-rattle/crates/tls_chacha20_poly1305" }
-tls_hkdf = { path = "../tls-rattle/crates/tls_hkdf" }
-tls_hmac = { path = "../tls-rattle/crates/tls_hmac" }
+tls = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+tls_x509 = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+tls_aes_core = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+tls_aes_gcm = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+tls_chacha = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+tls_chacha20_poly1305 = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+tls_hkdf = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+tls_hmac = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
 
 [profile.release]
 overflow-checks = true
