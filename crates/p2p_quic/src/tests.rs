@@ -104,7 +104,7 @@ impl Pair {
             let mut moved = false;
             while let Some(datagram) = self.client.transmit(self.now) {
                 moved = true;
-                self.to_server(&datagram);
+                self.send_to_server(&datagram);
             }
             let mut back = Vec::new();
             if let Some(server) = self.server.as_mut() {
@@ -135,7 +135,7 @@ impl Pair {
         }
     }
 
-    fn to_server(&mut self, datagram: &[u8]) {
+    fn send_to_server(&mut self, datagram: &[u8]) {
         match self.endpoint.route(
             datagram,
             b"here",

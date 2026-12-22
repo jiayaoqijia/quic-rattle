@@ -983,10 +983,9 @@ impl Connection {
                     self.retire_wanted.push(self.remote_sequence);
                 }
                 // The next connection id takes its place.
-                let Some(place) = self.lowest_peer_cid() else {
+                let Some((number, next, token)) = self.take_lowest_peer_cid() else {
                     return Err(fault(PROTOCOL_VIOLATION));
                 };
-                let (number, next, token) = self.peer_cids.remove(place);
                 self.remote_sequence = number;
                 self.remote_cid = next;
                 self.peer_reset_tokens.push(token);
@@ -1001,18 +1000,29 @@ impl Connection {
         Ok(())
     }
 
-    fn lowest_peer_cid(&self) -> Option<usize> {
-        let mut best: Option<(usize, u64)> = None;
-        for (place, (number, _, _)) in self.peer_cids.iter().enumerate() {
-            let better = match best {
-                Some((_, lowest)) => *number < lowest,
+    /// Takes out the other side's connection id with the lowest number.
+    fn take_lowest_peer_cid(&mut self) -> Option<(u64, ConnectionId, [u8; 16])> {
+        let mut lowest: Option<u64> = None;
+        for (number, _, _) in &self.peer_cids {
+            let better = match lowest {
+                Some(before) => *number < before,
                 None => true,
             };
             if better {
-                best = Some((place, *number));
+                lowest = Some(*number);
             }
         }
-        best.map(|(place, _)| place)
+        let lowest = lowest?;
+        let mut taken = None;
+        let all = std::mem::take(&mut self.peer_cids);
+        for entry in all {
+            if entry.0 == lowest && taken.is_none() {
+                taken = Some(entry);
+            } else {
+                self.peer_cids.push(entry);
+            }
+        }
+        taken
     }
 
     // ---------------------------------------------------------------- Streams
@@ -1660,8 +1670,12 @@ impl Connection {
                     // The probes carry again what the oldest two packets in flight carried
                     // (RFC 9002, 6.2.4), such as a HANDSHAKE_DONE, and not only a PING.
                     let mut again: Vec<Record> = Vec::new();
-                    for sent in space.sent.iter().filter(|sent| sent.eliciting).take(2) {
-                        again.extend(sent.records.iter().cloned());
+                    let mut packets = 0;
+                    for sent in &space.sent {
+                        if sent.eliciting && packets < 2 {
+                            packets += 1;
+                            again.extend_from_slice(&sent.records);
+                        }
                     }
                     for record in &again {
                         self.on_record_lost(level, record);
@@ -1748,7 +1762,10 @@ impl Connection {
             }
             // The Length field may grow by a byte as padding goes in, so measure twice.
             for _ in 0..2 {
-                let total: usize = drafts.iter().map(|draft| draft.exact_size()).sum();
+                let mut total = 0usize;
+                for draft in &drafts {
+                    total = total.saturating_add(draft.exact_size());
+                }
                 if let Some(last) = drafts.last_mut() {
                     let missing = MIN_DATAGRAM.saturating_sub(total);
                     last.payload
