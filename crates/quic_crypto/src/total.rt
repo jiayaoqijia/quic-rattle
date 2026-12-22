@@ -1,0 +1,12 @@
+// The crate's root in the builds with proofs, where `lib.rs` can't say this: all
+// functions here end, and none of them panics.
+
+#![dialect(Rust)]
+#![total]
+#![targets("x86_64-linux")]
+
+mod keys;
+mod mac;
+
+pub use keys::{Keys, Suite, Unprotected, expand_label, initial_keys, retry_tag};
+pub use mac::{mac, reset_token, same};

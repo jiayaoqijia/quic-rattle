@@ -1,0 +1,23 @@
+"""QUIC version 1 (RFC 9000, 9001 and 9002), in Rattle.
+
+Rattle has no package manager, so this module finds it by path: by default in a
+checkout of https://github.com/anthropics/rattle next to this repository, at
+commit 3237c1496bb7566637d2bacf51c67d8c984d4e56.
+"""
+
+module(name = "quic_rattle")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle/rattle",
+)
+
+# AES, AES-GCM, ChaCha20, ChaCha20-Poly1305, HMAC and HKDF, proved to compute what their
+# standards define. Cargo's builds take the plain crates in `plain/` instead.
+bazel_dep(name = "openssl_rattle")
+git_override(
+    module_name = "openssl_rattle",
+    commit = "43cc3746b402e8f8d1c53a0adc402b763df2dcdb",
+    remote = "https://github.com/jiayaoqijia/openssl-rattle.git",
+)

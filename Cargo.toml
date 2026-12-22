@@ -1,0 +1,37 @@
+# Lets the Rust-dialect sources be built and tested with stable rustc.
+# The Rattle builds use the BUILD.bazel files instead.
+[workspace]
+resolver = "3"
+members = [
+    "crates/*",
+    "plain/*",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[profile.release]
+overflow-checks = true
+
+[workspace.lints.rust]
+# Labels name loops for the proofs.
+unused_labels = "allow"
+
+# The code keeps to what Rattle supports and is easy to prove things about, such
+# as plain loops and comparisons.
+[workspace.lints.clippy]
+collapsible_if = "allow"
+large_enum_variant = "allow"
+manual_abs_diff = "allow"
+manual_find = "allow"
+manual_is_multiple_of = "allow"
+manual_memcpy = "allow"
+manual_range_contains = "allow"
+map_entry = "allow"
+needless_range_loop = "allow"
+new_without_default = "allow"
+question_mark = "allow"
+too_many_arguments = "allow"

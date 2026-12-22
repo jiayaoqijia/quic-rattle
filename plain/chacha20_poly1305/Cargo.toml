@@ -1,0 +1,14 @@
+# For Cargo's builds only. The builds with proofs take the crate of the same name from
+# openssl-rattle, which stable rustc can't read.
+[package]
+name = "chacha20_poly1305"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/plain.rs"

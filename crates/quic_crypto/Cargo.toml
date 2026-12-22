@@ -1,0 +1,17 @@
+[package]
+name = "quic_crypto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aes_core = { path = "../../plain/aes_core" }
+aes_gcm = { path = "../../plain/aes_gcm" }
+chacha = { path = "../../plain/chacha" }
+chacha20_poly1305 = { path = "../../plain/chacha20_poly1305" }
+hkdf_sha2 = { path = "../../plain/hkdf_sha2" }
+hmac_sha2 = { path = "../../plain/hmac_sha2" }
