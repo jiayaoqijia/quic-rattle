@@ -13,6 +13,15 @@ edition = "2024"
 license = "GPL-3.0-only"
 publish = false
 
+# libp2p at the commit that eth-cl-rattle has, so that both share its types. tls-rattle
+# isn't published yet, and is found next to this repository.
+[workspace.dependencies]
+multistream = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
+p2p_address = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
+p2p_connection = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "9b53203615abbc38ba9a11ba11617dfcac3a2acb" }
+tls = { path = "../tls-rattle/crates/tls" }
+tls_x509 = { path = "../tls-rattle/crates/tls_x509" }
+
 [profile.release]
 overflow-checks = true
 

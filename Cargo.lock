@@ -22,6 +22,11 @@ name = "chacha20_poly1305"
 version = "0.1.0"
 
 [[package]]
+name = "chacha20_poly1305"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+
+[[package]]
 name = "hkdf_sha2"
 version = "0.1.0"
 dependencies = [
@@ -31,6 +36,83 @@ dependencies = [
 [[package]]
 name = "hmac_sha2"
 version = "0.1.0"
+
+[[package]]
+name = "mplex"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+dependencies = [
+ "p2p_wire",
+]
+
+[[package]]
+name = "multistream"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+dependencies = [
+ "p2p_wire",
+]
+
+[[package]]
+name = "noise"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+dependencies = [
+ "chacha20_poly1305 0.1.0 (git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb)",
+ "p2p_address",
+ "p2p_sha256",
+ "p2p_wire",
+ "x25519",
+]
+
+[[package]]
+name = "p2p_address"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+dependencies = [
+ "p2p_secp256k1",
+ "p2p_sha256",
+ "p2p_wire",
+]
+
+[[package]]
+name = "p2p_connection"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+dependencies = [
+ "mplex",
+ "multistream",
+ "noise",
+ "p2p_address",
+ "yamux",
+]
+
+[[package]]
+name = "p2p_quic"
+version = "0.1.0"
+dependencies = [
+ "multistream",
+ "p2p_address",
+ "p2p_connection",
+ "quic",
+ "tls",
+ "tls_x509",
+]
+
+[[package]]
+name = "p2p_secp256k1"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+
+[[package]]
+name = "p2p_sha256"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+
+[[package]]
+name = "p2p_wire"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
 
 [[package]]
 name = "quic"
@@ -47,7 +129,7 @@ dependencies = [
  "aes_core",
  "aes_gcm",
  "chacha",
- "chacha20_poly1305",
+ "chacha20_poly1305 0.1.0",
  "hkdf_sha2",
  "hmac_sha2",
 ]
@@ -55,3 +137,98 @@ dependencies = [
 [[package]]
 name = "quic_wire"
 version = "0.1.0"
+
+[[package]]
+name = "tls"
+version = "0.1.0"
+dependencies = [
+ "tls_crypto",
+ "tls_signatures",
+ "tls_x25519",
+ "tls_x509",
+]
+
+[[package]]
+name = "tls_aes_core"
+version = "0.1.0"
+
+[[package]]
+name = "tls_aes_gcm"
+version = "0.1.0"
+dependencies = [
+ "tls_aes_core",
+]
+
+[[package]]
+name = "tls_chacha"
+version = "0.1.0"
+
+[[package]]
+name = "tls_chacha20_poly1305"
+version = "0.1.0"
+
+[[package]]
+name = "tls_crypto"
+version = "0.1.0"
+dependencies = [
+ "tls_aes_core",
+ "tls_aes_gcm",
+ "tls_chacha",
+ "tls_chacha20_poly1305",
+ "tls_hkdf",
+ "tls_hmac",
+ "tls_sha256",
+ "tls_sha512",
+]
+
+[[package]]
+name = "tls_hkdf"
+version = "0.1.0"
+dependencies = [
+ "tls_hmac",
+]
+
+[[package]]
+name = "tls_hmac"
+version = "0.1.0"
+dependencies = [
+ "tls_sha256",
+ "tls_sha512",
+]
+
+[[package]]
+name = "tls_sha256"
+version = "0.1.0"
+
+[[package]]
+name = "tls_sha512"
+version = "0.1.0"
+
+[[package]]
+name = "tls_signatures"
+version = "0.1.0"
+dependencies = [
+ "tls_sha256",
+ "tls_sha512",
+]
+
+[[package]]
+name = "tls_x25519"
+version = "0.1.0"
+
+[[package]]
+name = "tls_x509"
+version = "0.1.0"
+dependencies = [
+ "tls_signatures",
+]
+
+[[package]]
+name = "x25519"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"
+
+[[package]]
+name = "yamux"
+version = "0.1.0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=9b53203615abbc38ba9a11ba11617dfcac3a2acb#9b53203615abbc38ba9a11ba11617dfcac3a2acb"

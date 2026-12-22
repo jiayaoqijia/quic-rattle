@@ -1,0 +1,12 @@
+// The crate's root in the builds with proofs, where `lib.rs` can't say this: all
+// functions here end, and none of them panics.
+
+#![dialect(Rust)]
+#![total]
+#![targets("x86_64-linux")]
+
+mod certificate;
+mod connection;
+
+pub use certificate::{ALPN, EXTENSION, NOT_AFTER, NOT_BEFORE, PREFIX, Refusal, check, identity, key_info};
+pub use connection::{Connection, Error};

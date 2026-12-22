@@ -1,0 +1,9 @@
+-- Nothing in this crate panics or runs forever. `Invariants.antt` has what holds in its
+-- loops, if it has any, and the rest is automatic.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)

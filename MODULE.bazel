@@ -21,3 +21,19 @@ git_override(
     commit = "43cc3746b402e8f8d1c53a0adc402b763df2dcdb",
     remote = "https://github.com/jiayaoqijia/openssl-rattle.git",
 )
+
+# libp2p, at the commit that eth-cl-rattle has too, for multistream-select, the keys of
+# nodes and the events of a connection.
+bazel_dep(name = "libp2p_rattle")
+git_override(
+    module_name = "libp2p_rattle",
+    commit = "9b53203615abbc38ba9a11ba11617dfcac3a2acb",
+    remote = "https://github.com/jiayaoqijia/libp2p-rattle.git",
+)
+
+# TLS 1.3 isn't published yet: it is found next to this repository, as Rattle is.
+bazel_dep(name = "tls_rattle")
+local_path_override(
+    module_name = "tls_rattle",
+    path = "../tls-rattle",
+)

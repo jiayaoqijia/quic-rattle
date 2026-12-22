@@ -1,0 +1,16 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "p2p_quic",
+    root = "src/total.rt",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//crates/quic",
+        "@libp2p_rattle//crates/multistream",
+        "@libp2p_rattle//crates/p2p_address",
+        "@libp2p_rattle//crates/p2p_connection",
+        "@rattle//library/std",
+        "@tls_rattle//crates/tls",
+        "@tls_rattle//crates/tls_x509",
+    ],
+)
