@@ -10,7 +10,7 @@ pub struct Stream {
     /// How far the other side may send, as this side told it, and how far it may itself.
     pub recv_max: u64,
     pub send_max: u64,
-    /// How many bytes the user has used up.
+    /// How many bytes the user has used up, or won't use any more.
     pub consumed: u64,
     /// A RESET_STREAM to send with this code, whether one was sent, and whether it was
     /// acknowledged.
@@ -22,8 +22,10 @@ pub struct Stream {
     pub stop_wanted: bool,
     /// Whether a MAX_STREAM_DATA is due.
     pub max_wanted: bool,
-    /// Whether the other side has reset its half, and whether the user was told of the end.
+    /// Whether the other side has reset its half, whether this side has no use for what still
+    /// comes, and whether the user was told of the end.
     pub reset_received: bool,
+    pub given_up: bool,
     pub told_end: bool,
 }
 
@@ -43,6 +45,7 @@ impl Stream {
             stop_wanted: false,
             max_wanted: false,
             reset_received: false,
+            given_up: false,
             told_end: false,
         }
     }
@@ -52,11 +55,39 @@ impl Stream {
         self.reset_code.is_none() && !self.send.is_finished()
     }
 
-    /// Whether both halves are over, so that it can be forgotten.
+    /// Whether both halves are over, so that it can be forgotten. One that was given up is
+    /// kept until the other side has said how much it sent, since all of that counts for the
+    /// connection's window (RFC 9000, section 4.5).
     pub fn is_over(&self) -> bool {
         let sent = self.send.is_done() || self.reset_acked;
-        let received = self.told_end && (self.reset_received || self.recv.is_done());
-        sent && received
+        let received = if self.given_up {
+            self.recv.final_size().is_some()
+        } else {
+            self.reset_received || self.recv.is_done()
+        };
+        sent && self.told_end && received
+    }
+
+    /// Counts all that came as used, and gives how much of it wasn't before.
+    pub fn use_up(&mut self) -> u64 {
+        let rest = self.recv.highest().saturating_sub(self.consumed);
+        self.consumed = self.consumed.saturating_add(rest);
+        rest
+    }
+
+    /// Drops what came and what still comes. It gives how many bytes that frees.
+    pub fn give_up(&mut self, code: u64) -> u64 {
+        if self.told_end {
+            return 0;
+        }
+        if !self.reset_received && !self.recv.is_done() && self.stop_code.is_none() {
+            self.stop_code = Some(code);
+            self.stop_wanted = true;
+        }
+        self.told_end = true;
+        self.given_up = true;
+        self.recv.clear();
+        self.use_up()
     }
 
     /// Whether there are frames of this stream to send, other than its data.

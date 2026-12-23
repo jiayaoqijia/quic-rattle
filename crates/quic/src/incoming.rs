@@ -53,10 +53,11 @@ impl Incoming {
         self.final_size == Some(self.read)
     }
 
-    /// Takes in bytes from `offset` on. Bytes may not reach past `limit`. It gives the
-    /// code of the error if the other side broke a rule.
-    pub fn insert(&mut self, offset: u64, bytes: &[u8], fin: bool, limit: u64) -> Result<(), u64> {
-        let Some(end) = offset.checked_add(bytes.len() as u64) else {
+    /// Counts bytes from `offset` on that came, without keeping them, and gives where they
+    /// end. Bytes may not reach past `limit`. It gives the code of the error if the other
+    /// side broke a rule.
+    pub fn count(&mut self, offset: u64, size: usize, fin: bool, limit: u64) -> Result<u64, u64> {
+        let Some(end) = offset.checked_add(size as u64) else {
             return Err(FLOW_CONTROL_ERROR);
         };
         if let Some(final_size) = self.final_size {
@@ -74,6 +75,12 @@ impl Incoming {
             return Err(FLOW_CONTROL_ERROR);
         }
         self.highest = self.highest.max(end);
+        Ok(end)
+    }
+
+    /// Takes in bytes from `offset` on, under the same rules.
+    pub fn insert(&mut self, offset: u64, bytes: &[u8], fin: bool, limit: u64) -> Result<(), u64> {
+        let end = self.count(offset, bytes.len(), fin, limit)?;
         if end <= self.read {
             return Ok(());
         }
@@ -116,6 +123,13 @@ impl Incoming {
         self.read = self.read.saturating_add(count as u64);
         self.got.remove_below(self.read);
         out
+    }
+
+    /// The other side has cut the stream off after so many bytes, which it counts as sent
+    /// even if they never come.
+    pub fn end_at(&mut self, final_size: u64) {
+        self.final_size = Some(final_size);
+        self.highest = self.highest.max(final_size);
     }
 
     /// Forgets what came, after a reset.

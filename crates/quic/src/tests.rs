@@ -180,6 +180,14 @@ const CALM: Weather = Weather {
     damage: 0,
 };
 
+const ROUGH: Weather = Weather {
+    loss: 5,
+    duplicates: 5,
+    delay: 10_000,
+    jitter: 5_000,
+    damage: 0,
+};
+
 struct Side {
     connection: Connection,
     tls: Handshake,
@@ -737,6 +745,76 @@ fn flow_control_holds_a_fast_sender_back() {
     // The server used up nothing, so no more than its window came.
     let (data, _) = received(&net.server.as_ref().unwrap().events, id);
     assert_eq!(data.len(), 256 * 1024);
+}
+
+/// The client asks for something, and the server answers with `size` bytes.
+fn ask(net: &mut Net, size: usize) -> u64 {
+    let id = net.client.connection.open().expect("no more streams");
+    net.client.connection.send(id, b"more, please");
+    net.client.connection.finish(id);
+    let limit = net.now + 1_000_000;
+    net.run_until(limit, &|net| {
+        received(&net.server.as_ref().unwrap().events, id).1
+    });
+    net.server().consumed(id, 12);
+    assert!(net.server().send(id, &vec![7; size]));
+    id
+}
+
+fn run_for(net: &mut Net, time: u64) {
+    let limit = net.now + time;
+    net.run_until(limit, &|_| false);
+}
+
+#[test]
+fn answers_that_are_given_up_leave_room_for_others() {
+    for weather in [CALM, ROUGH] {
+        let mut net = Net::new(51, weather);
+        net.handshake();
+        // Each answer has almost what a stream may, and five of them what all may together.
+        // Some are cut off once all is here, some on the way, and some before it begins.
+        for round in 0..40 {
+            let id = ask(&mut net, 200_000);
+            net.server().finish(id);
+            run_for(&mut net, [2_000_000, 60_000, 25_000, 0][round % 4]);
+            net.client.connection.reset(id, 0);
+            run_for(&mut net, 500_000);
+        }
+        exchange(&mut net, 600_000, 4);
+    }
+}
+
+#[test]
+fn answers_that_the_other_side_cuts_off_leave_room_for_others() {
+    let mut net = Net::new(52, CALM);
+    net.handshake();
+    for round in 0..40 {
+        let id = ask(&mut net, 200_000);
+        run_for(&mut net, [2_000_000, 25_000][round % 2]);
+        net.server().reset(id, 3);
+        run_for(&mut net, 500_000);
+        // It comes late for the bytes that it took.
+        net.client.connection.consumed(id, 200_000);
+    }
+    exchange(&mut net, 600_000, 4);
+}
+
+#[test]
+fn many_small_answers_leave_room_for_others() {
+    let mut net = Net::new(53, CALM);
+    net.handshake();
+    for _ in 0..1500 {
+        let id = ask(&mut net, 1000);
+        net.server().finish(id);
+        let limit = net.now + 1_000_000;
+        net.run_until(limit, &|net| received(&net.client.events, id).1);
+        let (answer, is_whole) = received(&net.client.events, id);
+        assert!(is_whole && answer.len() == 1000, "after stream {id}");
+        // The stream is over by now, and the bytes count nevertheless.
+        net.client.connection.consumed(id, 1000);
+        net.client.events.clear();
+        net.server.as_mut().unwrap().events.clear();
+    }
 }
 
 #[test]

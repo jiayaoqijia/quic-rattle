@@ -39,6 +39,12 @@ FAULTS = [
     ("quic", "connection.rs", "an overflow", [
         ("self.bytes_received = self.bytes_received.saturating_add(datagram.len() as u64);",
          "self.bytes_received += datagram.len() as u64;")]),
+    ("quic", "connection.rs", "an overflow", [
+        ("self.consumed_total = self.consumed_total.saturating_add(count);", "self.consumed_total += count;")]),
+    ("quic", "stream.rs", "an underflow", [
+        ("self.recv.highest().saturating_sub(self.consumed)", "self.recv.highest() - self.consumed")]),
+    ("quic", "incoming.rs", "an overflow", [
+        ("offset.checked_add(size as u64)", "Some(offset + size as u64)")]),
     ("quic", "endpoint.rs", "an underflow", [
         ("        let length = token.len().checked_sub(16)?;\n        let (body, tag) = token.split_at_checked(length)?;",
          "        let length = token.len() - 16;\n        let (body, tag) = token.split_at_checked(length)?;")]),

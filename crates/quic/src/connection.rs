@@ -1087,10 +1087,18 @@ impl Connection {
             return Ok(());
         }
         let before = stream.recv.highest();
-        if let Err(code) = stream.recv.insert(offset, data, fin, stream.recv_max) {
+        let limit = stream.recv_max;
+        let result = if stream.given_up {
+            let counted = stream.recv.count(offset, data.len(), fin, limit);
+            counted.map(|_| ())
+        } else {
+            stream.recv.insert(offset, data, fin, limit)
+        };
+        if let Err(code) = result {
             return Err(fault(code));
         }
         let grown = stream.recv.highest().saturating_sub(before);
+        let unwanted = if stream.given_up { stream.use_up() } else { 0 };
         let bytes = stream.recv.take();
         if !bytes.is_empty() {
             self.events.push(Event::Data(id, bytes));
@@ -1103,6 +1111,7 @@ impl Connection {
         if self.received_total > self.received_limit {
             return Err(fault(FLOW_CONTROL_ERROR));
         }
+        self.free(unwanted);
         self.forget(place);
         Ok(())
     }
@@ -1126,6 +1135,7 @@ impl Connection {
             return Err(fault(FLOW_CONTROL_ERROR));
         }
         let grown = final_size.saturating_sub(stream.recv.highest());
+        stream.recv.end_at(final_size);
         if !stream.reset_received {
             stream.reset_received = true;
             stream.recv.clear();
@@ -1134,24 +1144,29 @@ impl Connection {
                 self.events.push(Event::Reset(id, code));
             }
         }
+        let unwanted = stream.use_up();
         self.received_total = self.received_total.saturating_add(grown);
         if self.received_total > self.received_limit {
             return Err(fault(FLOW_CONTROL_ERROR));
         }
+        self.free(unwanted);
         self.forget(place);
         Ok(())
     }
 
-    /// Forgets a stream that is over, and lets the other side open another.
+    /// Forgets a stream that is over, and lets the other side open another. The user may
+    /// still have its last bytes, and can't say later that they are used, so they count now.
     fn forget(&mut self, place: usize) {
-        let Some(stream) = self.streams.get(place) else {
+        let Some(stream) = self.streams.get_mut(place) else {
             return;
         };
         if !stream.is_over() {
             return;
         }
+        let last = stream.use_up();
         let theirs = stream.id & 1 != self.our_type();
         self.streams.remove(place);
+        self.free(last);
         if theirs {
             self.peer_streams_closed = self.peer_streams_closed.saturating_add(1);
             self.peer_stream_limit = self
@@ -1214,54 +1229,50 @@ impl Connection {
 
     /// Cuts off this side's half of a stream, and asks the other side to stop sending.
     pub fn reset(&mut self, id: u64, code: u64) {
+        let mut unwanted = 0;
         if let Some(stream) = self.streams.iter_mut().find(|stream| stream.id == id) {
             if stream.reset_code.is_none() && !stream.send.is_done() {
                 stream.reset_code = Some(code);
                 stream.reset_wanted = true;
             }
-            if !stream.reset_received && !stream.recv.is_done() && stream.stop_code.is_none() {
-                stream.stop_code = Some(code);
-                stream.stop_wanted = true;
-            }
-            // What may still come is of no interest now.
-            if !stream.told_end {
-                stream.told_end = true;
-                stream.reset_received = true;
-                stream.recv.clear();
-            }
+            unwanted = stream.give_up(code);
         }
+        self.free(unwanted);
         self.forget_by_id(id);
     }
 
     /// Asks the other side to stop sending on a stream, and drops what still comes on it.
     /// This side's own half goes on (RFC 9000, section 3.5).
     pub fn stop(&mut self, id: u64, code: u64) {
+        let mut unwanted = 0;
         if let Some(stream) = self.streams.iter_mut().find(|stream| stream.id == id) {
-            if !stream.reset_received && !stream.recv.is_done() && stream.stop_code.is_none() {
-                stream.stop_code = Some(code);
-                stream.stop_wanted = true;
-            }
-            if !stream.told_end {
-                stream.told_end = true;
-                stream.reset_received = true;
-                stream.recv.clear();
-            }
+            unwanted = stream.give_up(code);
         }
+        self.free(unwanted);
+        self.forget_by_id(id);
     }
 
-    /// The user is done with `count` bytes of a stream, which lets more come.
+    /// The user is done with `count` bytes of a stream, which lets more come. The last bytes
+    /// of a stream that is over on both sides, and all bytes of one that was given up, count
+    /// as used without this.
     pub fn consumed(&mut self, id: u64, count: usize) {
         let window = self.config.stream_window;
+        let mut used = 0;
         if let Some(stream) = self.streams.iter_mut().find(|stream| stream.id == id) {
-            let count = (count as u64).min(stream.recv.read().saturating_sub(stream.consumed));
-            stream.consumed = stream.consumed.saturating_add(count);
-            self.consumed_total = self.consumed_total.saturating_add(count);
+            used = (count as u64).min(stream.recv.read().saturating_sub(stream.consumed));
+            stream.consumed = stream.consumed.saturating_add(used);
             let left = stream.recv_max.saturating_sub(stream.consumed);
-            if left < window / 2 && stream.recv.final_size().is_none() && !stream.reset_received {
+            if left < window / 2 && stream.recv.final_size().is_none() && !stream.given_up {
                 stream.recv_max = stream.consumed.saturating_add(window);
                 stream.max_wanted = true;
             }
         }
+        self.free(used);
+    }
+
+    /// So many bytes of any stream are used, which lets more come on the connection.
+    fn free(&mut self, count: u64) {
+        self.consumed_total = self.consumed_total.saturating_add(count);
         let left = self.received_limit.saturating_sub(self.consumed_total);
         if left < self.config.connection_window / 2 {
             self.received_limit = self
