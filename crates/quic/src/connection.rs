@@ -1561,10 +1561,11 @@ impl Connection {
         if self.is_blocked_by_amplification() {
             return None;
         }
-        let in_flight = self.initial.has_eliciting_in_flight()
-            || self.handshake.has_eliciting_in_flight()
-            || self.data.has_eliciting_in_flight();
-        if !in_flight {
+        // Each space's packets are looked at once.
+        let initial = self.initial.has_eliciting_in_flight();
+        let handshake = self.handshake.has_eliciting_in_flight();
+        let data = self.data.has_eliciting_in_flight();
+        if !initial && !handshake && !data {
             // A client probes until the handshake is confirmed, so that the server isn't
             // stuck at the limit for its address (RFC 9002, 6.2.2.1).
             if self.is_client && !self.handshake_confirmed {
@@ -1578,14 +1579,18 @@ impl Connection {
             }
             return None;
         }
-        for level in [Level::Initial, Level::Handshake, Level::Application] {
+        for (level, has_in_flight) in [
+            (Level::Initial, initial),
+            (Level::Handshake, handshake),
+            (Level::Application, data),
+        ] {
             if level == Level::Application && !self.handshake_confirmed {
                 continue;
             }
-            let space = self.space(level);
-            if !space.has_eliciting_in_flight() {
+            if !has_in_flight {
                 continue;
             }
+            let space = self.space(level);
             let Some(last) = space.last_eliciting else {
                 continue;
             };
@@ -1622,25 +1627,17 @@ impl Connection {
             State::Closing(until) | State::Draining(until) => return Some(until),
             State::Open => {}
         }
-        let mut times = Vec::new();
-        times.push(self.last_activity.saturating_add(self.idle_timeout()));
+        let mut earliest = self.last_activity.saturating_add(self.idle_timeout());
         if let Some((time, _, _)) = self.loss_timer() {
-            times.push(time);
+            earliest = earliest.min(time);
         }
         if let Some(time) = self.data.ack_deadline {
-            times.push(time);
+            earliest = earliest.min(time);
         }
         if let Some(time) = self.keep_alive_time() {
-            times.push(time);
+            earliest = earliest.min(time);
         }
-        let mut earliest: Option<u64> = None;
-        for time in times {
-            earliest = Some(match earliest {
-                Some(before) => before.min(time),
-                None => time,
-            });
-        }
-        earliest
+        Some(earliest)
     }
 
     /// When a PING is due to keep the connection open. While packets that ask for an
