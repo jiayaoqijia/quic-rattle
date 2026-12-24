@@ -25,6 +25,9 @@ const ACK_DELAY_EXPONENT: u64 = 3;
 const MAX_ACK_DELAY: u64 = 25_000;
 /// How many packets that ask for one may come before an ACK is sent.
 const ACK_EVERY: u64 = 2;
+/// How many packets of ACK frames alone may wait for an acknowledgement before the next
+/// one asks for it with a PING.
+const ACKS_ALONE: usize = 16;
 
 /// What the user of a connection decides.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1886,6 +1889,11 @@ impl Connection {
             let space = self.space_mut(level);
             space.probes = space.probes.saturating_sub(1);
         }
+        let alone = !draft.eliciting && !draft.payload.is_empty();
+        if alone && !congested && space_left > 1 && self.asks_for_acks(level, now) {
+            draft.payload.push(0x01);
+            draft.eliciting = true;
+        }
         if draft.payload.is_empty() {
             return None;
         }
@@ -1895,6 +1903,24 @@ impl Connection {
             .payload
             .resize(draft.payload.len().saturating_add(short), 0);
         Some(draft)
+    }
+
+    /// Whether a packet of ACK frames alone should ask for an acknowledgement too. Such
+    /// packets ask for none, so a side that only receives would get none for them: they
+    /// would stay in `sent` until MOST_SENT of them stop all that asks for one, and the
+    /// connection could send nothing more. So once ACKS_ALONE of them wait, a round trip after
+    /// the last packet that asked for one, the next carries a PING (RFC 9000, 13.2.4). Two
+    /// sides that only answer each other's PINGs don't go on for ever, as it takes ACKS_ALONE
+    /// of those for one more.
+    fn asks_for_acks(&self, level: Level, now: u64) -> bool {
+        if level != Level::Application {
+            return false;
+        }
+        let space = self.space(level);
+        if space.sent.len() < ACKS_ALONE || space.has_eliciting_in_flight() {
+            return false;
+        }
+        now >= self.last_eliciting_sent.saturating_add(self.rtt.smoothed)
     }
 
     fn header_size(&self, level: Level, number_length: usize) -> usize {
