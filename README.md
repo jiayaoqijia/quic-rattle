@@ -51,7 +51,7 @@ loop {
 
 `Endpoint::route` takes each datagram on a server's socket, and says to which connection it
 belongs, whether it begins a new one, or what to answer at once (a Retry, a version
-negotiation or a stateless reset). [eth-cl-rattle](https://github.com/jiayaoqijia/eth-cl-rattle)'s
+negotiation or a stateless reset). [eth-cl-rattle](https://github.com/alt-research/eth-cl-rattle)'s
 `bin/beacon/src/network` shows it with many connections on one socket, beside TCP.
 
 ## Tests
