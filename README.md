@@ -24,8 +24,9 @@ the same kind of proofs. [THIRD_PARTY.md](THIRD_PARTY.md) says what else went in
 
 What it does: QUIC version 1, as client and server, with bidirectional streams, Retry,
 version negotiation, key updates, stateless resets, ACKs with ranges, loss detection, NewReno,
-PING to keep a connection open, and an idle timeout. What it doesn't: 0-RTT, unidirectional
-streams, migration to another address, ECN and datagrams (RFC 9221).
+PING to keep a connection open and to have ACKs acknowledged when only they are sent, and an
+idle timeout. What it doesn't: 0-RTT, unidirectional streams, migration to another address, ECN
+and datagrams (RFC 9221).
 
 ## How to use it
 

@@ -1318,3 +1318,47 @@ fn acknowledging_costs_no_more_with_more_waiting() {
     assert!(count == bytes.len() && out.waiting() == 0);
     assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
 }
+
+#[test]
+fn a_side_that_only_receives_can_still_send() {
+    // Packets with only ACK frames ask for no acknowledgement, so a side that only receives
+    // gets none for them, and kept them all. Once it had MOST_SENT of them, it sent nothing
+    // that asks for one again, not even a PING, and so it could send nothing at all. With
+    // windows this large, no MAX_STREAM_DATA is needed on the way.
+    let quiet = Config {
+        keep_alive: 0,
+        stream_window: 64 << 20,
+        connection_window: 64 << 20,
+        ..config()
+    };
+    let mut net = Net::with_config(71, CALM, quiet);
+    net.handshake();
+    let id = net.server().open().expect("a stream");
+    let message = [7u8; 200];
+    for _ in 0..9_000 {
+        assert!(net.server().send(id, &message));
+        let until = net.now + 2_000;
+        net.run_until(until, &|_| false);
+    }
+    let until = net.now + 100_000;
+    net.run_until(until, &|_| false);
+    let (data, _) = received(&net.client.events, id);
+    assert_eq!(data.len(), 9_000 * 200);
+    let back = net.client.connection.open().expect("a stream back");
+    assert!(net.client.connection.send(back, b"hello"));
+    let until = net.now + 1_000_000;
+    net.run_until(until, &|net| {
+        let events = &net.server.as_ref().unwrap().events;
+        received(events, back).0 == b"hello"
+    });
+    let events = &net.server.as_ref().unwrap().events;
+    assert_eq!(received(events, back).0, b"hello");
+    // The PINGs went in packets of ACKs, and the server acknowledged them in few datagrams of
+    // its own beside the 9000 of the messages.
+    assert!(net.to_client < 9_000 * 21 / 20, "{}", net.to_client);
+    // And they don't go on once both sides have nothing to say.
+    let (to_server, to_client) = (net.to_server, net.to_client);
+    let until = net.now + 10_000_000;
+    net.run_until(until, &|_| false);
+    assert!(net.to_server - to_server <= 2 && net.to_client - to_client <= 2);
+}

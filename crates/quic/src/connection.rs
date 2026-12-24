@@ -25,6 +25,9 @@ const ACK_DELAY_EXPONENT: u64 = 3;
 const MAX_ACK_DELAY: u64 = 25_000;
 /// How many packets that ask for one may come before an ACK is sent.
 const ACK_EVERY: u64 = 2;
+/// How many packets of ACK frames alone may wait for an acknowledgement before the next
+/// one asks for it with a PING.
+const ACKS_ALONE: usize = 16;
 
 /// What the user of a connection decides.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1561,10 +1564,11 @@ impl Connection {
         if self.is_blocked_by_amplification() {
             return None;
         }
-        let in_flight = self.initial.has_eliciting_in_flight()
-            || self.handshake.has_eliciting_in_flight()
-            || self.data.has_eliciting_in_flight();
-        if !in_flight {
+        // Each space's packets are looked at once.
+        let initial = self.initial.has_eliciting_in_flight();
+        let handshake = self.handshake.has_eliciting_in_flight();
+        let data = self.data.has_eliciting_in_flight();
+        if !initial && !handshake && !data {
             // A client probes until the handshake is confirmed, so that the server isn't
             // stuck at the limit for its address (RFC 9002, 6.2.2.1).
             if self.is_client && !self.handshake_confirmed {
@@ -1578,14 +1582,18 @@ impl Connection {
             }
             return None;
         }
-        for level in [Level::Initial, Level::Handshake, Level::Application] {
+        for (level, has_in_flight) in [
+            (Level::Initial, initial),
+            (Level::Handshake, handshake),
+            (Level::Application, data),
+        ] {
             if level == Level::Application && !self.handshake_confirmed {
                 continue;
             }
-            let space = self.space(level);
-            if !space.has_eliciting_in_flight() {
+            if !has_in_flight {
                 continue;
             }
+            let space = self.space(level);
             let Some(last) = space.last_eliciting else {
                 continue;
             };
@@ -1622,25 +1630,17 @@ impl Connection {
             State::Closing(until) | State::Draining(until) => return Some(until),
             State::Open => {}
         }
-        let mut times = Vec::new();
-        times.push(self.last_activity.saturating_add(self.idle_timeout()));
+        let mut earliest = self.last_activity.saturating_add(self.idle_timeout());
         if let Some((time, _, _)) = self.loss_timer() {
-            times.push(time);
+            earliest = earliest.min(time);
         }
         if let Some(time) = self.data.ack_deadline {
-            times.push(time);
+            earliest = earliest.min(time);
         }
         if let Some(time) = self.keep_alive_time() {
-            times.push(time);
+            earliest = earliest.min(time);
         }
-        let mut earliest: Option<u64> = None;
-        for time in times {
-            earliest = Some(match earliest {
-                Some(before) => before.min(time),
-                None => time,
-            });
-        }
-        earliest
+        Some(earliest)
     }
 
     /// When a PING is due to keep the connection open. While packets that ask for an
@@ -1886,6 +1886,11 @@ impl Connection {
             let space = self.space_mut(level);
             space.probes = space.probes.saturating_sub(1);
         }
+        let alone = !draft.eliciting && !draft.payload.is_empty();
+        if alone && !congested && space_left > 1 && self.asks_for_acks(level, now) {
+            draft.payload.push(0x01);
+            draft.eliciting = true;
+        }
         if draft.payload.is_empty() {
             return None;
         }
@@ -1895,6 +1900,24 @@ impl Connection {
             .payload
             .resize(draft.payload.len().saturating_add(short), 0);
         Some(draft)
+    }
+
+    /// Whether a packet of ACK frames alone should ask for an acknowledgement too. Such
+    /// packets ask for none, so a side that only receives would get none for them: they
+    /// would stay in `sent` until MOST_SENT of them stop all that asks for one, and the
+    /// connection could send nothing more. So once ACKS_ALONE of them wait, a round trip after
+    /// the last packet that asked for one, the next carries a PING (RFC 9000, 13.2.4). Two
+    /// sides that only answer each other's PINGs don't go on for ever, as it takes ACKS_ALONE
+    /// of those for one more.
+    fn asks_for_acks(&self, level: Level, now: u64) -> bool {
+        if level != Level::Application {
+            return false;
+        }
+        let space = self.space(level);
+        if space.sent.len() < ACKS_ALONE || space.has_eliciting_in_flight() {
+            return false;
+        }
+        now >= self.last_eliciting_sent.saturating_add(self.rtt.smoothed)
     }
 
     fn header_size(&self, level: Level, number_length: usize) -> usize {
