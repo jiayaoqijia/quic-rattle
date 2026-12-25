@@ -98,6 +98,8 @@ pub struct Connection {
     events: Vec<Event>,
     /// The time of the last call, in microseconds since 1970.
     now: u64,
+    /// Whether there was nothing to send, and nothing has happened since that could change it.
+    pub(crate) is_quiet: bool,
 }
 
 impl Connection {
@@ -123,6 +125,7 @@ impl Connection {
             held: Vec::new(),
             events: Vec::new(),
             now,
+            is_quiet: false,
         };
         connection.pump();
         connection
@@ -218,6 +221,7 @@ impl Connection {
     /// Takes in a datagram, and gives what it leads to.
     pub fn receive(&mut self, datagram: &[u8], now: u64) -> Result<Vec<Event>, Error> {
         self.now = now;
+        self.is_quiet = false;
         self.quic.receive(datagram, now);
         self.after()
     }
@@ -225,6 +229,7 @@ impl Connection {
     /// Does what is due at `now`: when, `deadline` says.
     pub fn tick(&mut self, now: u64) -> Result<Vec<Event>, Error> {
         self.now = now;
+        self.is_quiet = false;
         self.quic.tick(now);
         self.after()
     }
@@ -234,10 +239,17 @@ impl Connection {
         self.quic.deadline()
     }
 
-    /// The next datagram to send now, if there is one. Call it until it gives none.
+    /// The next datagram to send now, if there is one. Call it until it gives none. Then it
+    /// costs next to nothing until something else is called, since time alone gives no more
+    /// to send: a timer does, and those run in `tick`.
     pub fn transmit(&mut self, now: u64) -> Option<Vec<u8>> {
         self.now = now;
-        self.quic.transmit(now)
+        if self.is_quiet {
+            return None;
+        }
+        let datagram = self.quic.transmit(now);
+        self.is_quiet = datagram.is_none();
+        datagram
     }
 
     fn after(&mut self) -> Result<Vec<Event>, Error> {
@@ -501,7 +513,6 @@ impl Connection {
     }
 
     fn pass_data(&mut self, id: u64, data: Vec<u8>) {
-        let accepts = self.accepts.clone();
         let Some(stream) = self.stream_of(id) else {
             return;
         };
@@ -520,7 +531,7 @@ impl Connection {
             }
             Outcome::Agreed(place, rest) => {
                 let proposed = std::mem::take(&mut stream.protocols);
-                let known = if ours { &proposed } else { &accepts };
+                let known = if ours { &proposed } else { &self.accepts };
                 let protocol = match known.get(place) {
                     Some(protocol) => protocol.clone(),
                     None => Vec::new(),
@@ -562,6 +573,7 @@ impl Connection {
         if !self.is_ready() {
             return None;
         }
+        self.is_quiet = false;
         let id = self.quic.open()?;
         let Some(number) = number_of(id) else {
             self.quic.reset(id, 0);
@@ -591,6 +603,7 @@ impl Connection {
             }
             None => false,
         };
+        self.is_quiet = false;
         takes && self.quic.send(id_of(number), bytes)
     }
 
@@ -601,6 +614,7 @@ impl Connection {
 
     /// Says that so many bytes of a stream were used, so that more may come.
     pub fn consumed(&mut self, number: u32, size: usize) {
+        self.is_quiet = false;
         self.quic.consumed(id_of(number), size);
     }
 
@@ -615,6 +629,7 @@ impl Connection {
         if let Some(stream) = self.stream(number) {
             stream.finished = true;
         }
+        self.is_quiet = false;
         self.quic.finish(id_of(number));
         self.remove_if_over(number);
     }
@@ -622,11 +637,13 @@ impl Connection {
     /// Cuts a stream off.
     pub fn reset(&mut self, number: u32) {
         self.remove(number);
+        self.is_quiet = false;
         self.quic.reset(id_of(number), 0);
     }
 
     /// Closes the connection, with a code of the application that is 0 if all is well.
     pub fn go_away(&mut self, reason: u32) {
+        self.is_quiet = false;
         self.quic.close(reason as u64, true, b"", self.now);
     }
 }
