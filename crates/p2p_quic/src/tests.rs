@@ -69,6 +69,21 @@ struct Pair {
     now: u64,
 }
 
+/// A connection that counts as quiet has to have nothing to send, whatever the time is.
+fn check_quiet(connection: &mut Connection, now: u64) {
+    if connection.is_quiet {
+        assert!(connection.quic.transmit(now).is_none());
+    }
+}
+
+/// Lets the timers run, if they are due.
+fn tick(connection: &mut Connection, now: u64) -> Result<Vec<Event>, Error> {
+    match connection.deadline() {
+        Some(deadline) if deadline <= now => connection.tick(now),
+        _ => Ok(Vec::new()),
+    }
+}
+
 impl Pair {
     fn new(expected: Option<p2p_address::PeerId>) -> Pair {
         let client_key = host(1);
@@ -102,6 +117,10 @@ impl Pair {
     fn run(&mut self, steps: usize) {
         for _ in 0..steps {
             self.now += 5_000;
+            check_quiet(&mut self.client, self.now);
+            if let Some(server) = self.server.as_mut() {
+                check_quiet(server, self.now);
+            }
             let mut moved = false;
             while let Some(datagram) = self.client.transmit(self.now) {
                 moved = true;
@@ -120,12 +139,12 @@ impl Pair {
                     Err(error) => self.client_error = Some(error),
                 }
             }
-            match self.client.tick(self.now) {
+            match tick(&mut self.client, self.now) {
                 Ok(events) => self.client_events.extend(events),
                 Err(error) => self.client_error = Some(error),
             }
             if let Some(server) = self.server.as_mut() {
-                match server.tick(self.now) {
+                match tick(server, self.now) {
                     Ok(events) => self.server_events.extend(events),
                     Err(error) => self.server_error = Some(error),
                 }
@@ -418,6 +437,44 @@ fn many_streams_one_after_another() {
         pair.server().finish(number);
         pair.run(5);
     }
+}
+
+/// Whatever gives a quiet connection something to send wakes it.
+#[test]
+fn a_quiet_connection_wakes() {
+    let mut pair = Pair::new(None);
+    pair.run(100);
+    let now = pair.now;
+    let client = &mut pair.client;
+    assert!(client.is_quiet && client.transmit(now).is_none());
+    let number = client.open(vec![PING.to_vec()]).unwrap();
+    assert!(client.transmit(now).is_some());
+    pair.run(100);
+    // More than half of the window, so that the other side gives more once it is used.
+    let size = config().stream_window as usize / 4 * 3;
+    assert!(pair.client.is_quiet && pair.client.send(number, &vec![1; size]));
+    assert!(pair.client.transmit(pair.now).is_some());
+    pair.run(100);
+    assert_eq!(pair.client.waiting(number), 0);
+    let now = pair.now;
+    let server = pair.server();
+    assert!(server.is_quiet);
+    server.consumed(number, size);
+    assert!(server.transmit(now).is_some());
+    pair.run(100);
+    assert!(pair.client.is_quiet);
+    pair.client.finish(number);
+    assert!(pair.client.transmit(pair.now).is_some());
+    pair.run(100);
+    let now = pair.now;
+    let server = pair.server();
+    assert!(server.is_quiet);
+    server.reset(number);
+    assert!(server.transmit(now).is_some());
+    pair.run(100);
+    assert!(pair.client.is_quiet);
+    pair.client.go_away(0);
+    assert!(pair.client.transmit(pair.now).is_some());
 }
 
 #[test]
