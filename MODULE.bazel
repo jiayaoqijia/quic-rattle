@@ -18,7 +18,7 @@ local_path_override(
 bazel_dep(name = "libp2p_rattle")
 git_override(
     module_name = "libp2p_rattle",
-    commit = "3b299ca8d8911923804ad4cc27c46c4ee8c351b0",
+    commit = "b44707fc0f0020e03aa9f6d21cf216f11f0f3c9e",
     remote = "https://github.com/jiayaoqijia/libp2p-rattle.git",
 )
 
@@ -28,6 +28,6 @@ git_override(
 bazel_dep(name = "tls_rattle")
 git_override(
     module_name = "tls_rattle",
-    commit = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11",
+    commit = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3",
     remote = "https://github.com/jiayaoqijia/tls-rattle.git",
 )
