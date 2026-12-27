@@ -1142,6 +1142,29 @@ fn forge(net: &mut Net, frames: &[quic_wire::Frame], number: u64) -> Vec<u8> {
     keys.seal(bytes, number_at, 4, number).unwrap()
 }
 
+/// Past the integrity limit of its keys, a connection takes no more forgeries and ends
+/// with AEAD_LIMIT_REACHED (RFC 9001, 6.6).
+#[test]
+fn too_many_forgeries_end_the_connection() {
+    let mut net = Net::new(54, CALM);
+    net.handshake();
+    net.server().add_failures(SUITE.integrity_limit() - 1);
+    let mut forged = forge(&mut net, &[quic_wire::Frame::Ping], 1_000);
+    let last = forged.len() - 1;
+    forged[last] ^= 1;
+    let now = net.now;
+    net.server().receive(&forged, now);
+    assert!(!net.server().is_closing());
+    net.server().receive(&forged, now);
+    assert_eq!(
+        net.server().ending(),
+        Some(&Ending::Local {
+            code: codes::AEAD_LIMIT_REACHED,
+            application: false
+        })
+    );
+}
+
 fn refused_with(frames: &[quic_wire::Frame], code: u64) {
     let mut net = Net::new(40 + code, CALM);
     net.handshake();

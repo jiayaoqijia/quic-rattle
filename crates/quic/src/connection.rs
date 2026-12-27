@@ -376,6 +376,14 @@ impl Connection {
         self.state == State::Closed
     }
 
+    /// Counts packets as if they had failed to open, since a test can't send 2^52.
+    #[cfg(test)]
+    pub(crate) fn add_failures(&mut self, count: u64) {
+        if let Some(phases) = self.phases.as_mut() {
+            phases.failures = phases.failures.saturating_add(count);
+        }
+    }
+
     /// Whether it is closing or closed.
     pub fn is_closing(&self) -> bool {
         self.state != State::Open
@@ -731,6 +739,12 @@ impl Connection {
             return Ok(false);
         }
         let Some(payload_and_number) = self.unprotect(level, packet) else {
+            // Past the integrity limit, forgeries could get through (RFC 9001, 6.6).
+            if let Some(phases) = &self.phases {
+                if phases.failures > phases.read.suite.integrity_limit() {
+                    return Err(fault(AEAD_LIMIT_REACHED));
+                }
+            }
             return Ok(false);
         };
         let (first, number, payload) = payload_and_number;
