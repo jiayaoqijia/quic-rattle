@@ -1102,6 +1102,32 @@ fn a_closing_server_keeps_to_three_times_and_answers_less_and_less() {
     assert!((1..=11).contains(&answers), "{answers} answers");
 }
 
+/// A close goes out even when its time is over before `transmit` comes, as when the
+/// time that `close` was given is that of the last datagram, long ago.
+#[test]
+fn a_close_goes_out_even_after_its_time() {
+    let mut net = Net::new(53, CALM);
+    net.handshake();
+    let then = net.now;
+    let now = then + 20_000_000;
+    net.client.connection.close(5, true, b"", then);
+    net.client.connection.tick(now);
+    assert!(!net.client.connection.is_closed());
+    let close = net.client.connection.transmit(now).expect("the close");
+    net.now = now;
+    net.launch(true, close);
+    // Then it ends, and the server hears of it.
+    let limit = now + 2_000_000;
+    net.run_until(limit, &|net| {
+        net.client.connection.is_closed() && net.server.as_ref().unwrap().connection.is_closing()
+    });
+    assert!(net.client.connection.is_closed());
+    assert!(matches!(
+        net.server().ending(),
+        Some(Ending::Peer { code: 5, .. })
+    ));
+}
+
 /// A 1-RTT packet of the client with these frames, as only the client could send it.
 fn forge(net: &mut Net, frames: &[quic_wire::Frame], number: u64) -> Vec<u8> {
     let keys = quic_crypto::Keys::new(SUITE, &DATA_SECRETS.0).unwrap();

@@ -195,8 +195,10 @@ pub struct Connection {
     /// The frame and the levels to close with, and whether it has to be sent.
     close_frame: Option<Frame>,
     close_wanted: bool,
-    /// How many datagrams came while closing.
+    /// How many datagrams came while closing, and whether a CONNECTION_CLOSE was made to
+    /// be sent, or had a time of its own to be.
     closing_received: u64,
+    close_tried: bool,
     events: Vec<Event>,
     told_closed: bool,
 }
@@ -295,6 +297,7 @@ impl Connection {
             close_frame: None,
             close_wanted: false,
             closing_received: 0,
+            close_tried: false,
             events: Vec::new(),
             told_closed: false,
         }
@@ -1673,6 +1676,13 @@ impl Connection {
     pub fn tick(&mut self, now: u64) {
         match self.state {
             State::Closed => return,
+            // A close whose time is over before `transmit` could send it gets a time of its
+            // own: the time that `close` was given may be older than this one.
+            State::Closing(until) if now >= until && !self.close_tried => {
+                self.close_tried = true;
+                self.state = State::Closing(now.saturating_add(self.three_probes()));
+                return;
+            }
             State::Closing(until) | State::Draining(until) => {
                 if now >= until {
                     self.state = State::Closed;
@@ -1757,6 +1767,7 @@ impl Connection {
                     return None;
                 }
                 self.close_wanted = false;
+                self.close_tried = true;
                 let datagram = self.close_datagram(now)?;
                 // Before the address is validated, also the close keeps to three times what
                 // came (RFC 9000, 8.1).
