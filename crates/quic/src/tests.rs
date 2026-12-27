@@ -1063,6 +1063,45 @@ fn a_close_during_the_handshake_reaches_the_server() {
     ));
 }
 
+/// A server that closes before the client's address is validated sends its
+/// CONNECTION_CLOSE within three times what came, as all else (RFC 9000, 8.1), and answers
+/// fewer and fewer of the datagrams that come after: anybody can send those, with the
+/// client's address and a few bytes each.
+#[test]
+fn a_closing_server_keeps_to_three_times_and_answers_less_and_less() {
+    let mut net = Net::new(52, CALM);
+    let now = net.now;
+    let mut received = 0;
+    while let Some(datagram) = net.client.connection.transmit(now) {
+        received += datagram.len();
+        net.deliver(true, datagram);
+    }
+    net.pump();
+    // A long chain of certificates, which takes all that it may send.
+    net.server().send_crypto(Level::Handshake, &[0xcc; 20_000]);
+    let mut sent = 0;
+    while let Some(datagram) = net.server().transmit(now) {
+        sent += datagram.len();
+    }
+    assert!(sent <= 3 * received && sent > 2 * received);
+    // TLS refuses the client, say.
+    net.server()
+        .close(codes::CRYPTO_ERROR + 42, false, b"", now);
+    let mut tiny = vec![0x40];
+    tiny.extend_from_slice(net.server().local_cid().as_slice());
+    let mut answers = 0;
+    for _ in 0..1000 {
+        received += tiny.len();
+        net.deliver(true, tiny.clone());
+        while let Some(datagram) = net.server().transmit(now) {
+            sent += datagram.len();
+            answers += 1;
+        }
+        assert!(sent <= 3 * received, "{sent} bytes sent for {received}");
+    }
+    assert!((1..=11).contains(&answers), "{answers} answers");
+}
+
 /// A 1-RTT packet of the client with these frames, as only the client could send it.
 fn forge(net: &mut Net, frames: &[quic_wire::Frame], number: u64) -> Vec<u8> {
     let keys = quic_crypto::Keys::new(SUITE, &DATA_SECRETS.0).unwrap();

@@ -195,6 +195,8 @@ pub struct Connection {
     /// The frame and the levels to close with, and whether it has to be sent.
     close_frame: Option<Frame>,
     close_wanted: bool,
+    /// How many datagrams came while closing.
+    closing_received: u64,
     events: Vec<Event>,
     told_closed: bool,
 }
@@ -292,6 +294,7 @@ impl Connection {
             path_responses: Vec::new(),
             close_frame: None,
             close_wanted: false,
+            closing_received: 0,
             events: Vec::new(),
             told_closed: false,
         }
@@ -590,8 +593,15 @@ impl Connection {
         match self.state {
             State::Closed | State::Draining(_) => return,
             State::Closing(_) => {
-                // It only answers with its CONNECTION_CLOSE again.
-                self.close_wanted = true;
+                // It only answers with its CONNECTION_CLOSE again, and only to the first,
+                // second, fourth, eighth... datagram, as RFC 9000, 10.2.1 asks to limit
+                // them, and a datagram of a few bytes can bring one of a hundred.
+                self.bytes_received = self.bytes_received.saturating_add(datagram.len() as u64);
+                self.closing_received = self.closing_received.saturating_add(1);
+                let count = self.closing_received;
+                if count & count.saturating_sub(1) == 0 {
+                    self.close_wanted = true;
+                }
                 return;
             }
             State::Open => {}
@@ -1747,7 +1757,17 @@ impl Connection {
                     return None;
                 }
                 self.close_wanted = false;
-                return self.close_datagram(now);
+                let datagram = self.close_datagram(now)?;
+                // Before the address is validated, also the close keeps to three times what
+                // came (RFC 9000, 8.1).
+                let size = datagram.len() as u64;
+                if !self.address_validated
+                    && self.bytes_sent.saturating_add(size) > self.bytes_received.saturating_mul(3)
+                {
+                    return None;
+                }
+                self.bytes_sent = self.bytes_sent.saturating_add(size);
+                return Some(datagram);
             }
             State::Open => {}
         }
