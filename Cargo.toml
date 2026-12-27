@@ -15,18 +15,18 @@ publish = false
 # libp2p and TLS at the commits that eth-cl-rattle has, so that both share their types.
 # MODULE.bazel names the same ones.
 [workspace.dependencies]
-multistream = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3b299ca8d8911923804ad4cc27c46c4ee8c351b0" }
-identify = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3b299ca8d8911923804ad4cc27c46c4ee8c351b0" }
-p2p_address = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3b299ca8d8911923804ad4cc27c46c4ee8c351b0" }
-p2p_connection = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3b299ca8d8911923804ad4cc27c46c4ee8c351b0" }
-tls = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
-tls_x509 = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
-tls_aes_core = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
-tls_aes_gcm = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
-tls_chacha = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
-tls_chacha20_poly1305 = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
-tls_hkdf = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
-tls_hmac = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "19b553b0aaa5b50e0398261d2bd06c5f769d7c11" }
+multistream = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "b44707fc0f0020e03aa9f6d21cf216f11f0f3c9e" }
+identify = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "b44707fc0f0020e03aa9f6d21cf216f11f0f3c9e" }
+p2p_address = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "b44707fc0f0020e03aa9f6d21cf216f11f0f3c9e" }
+p2p_connection = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "b44707fc0f0020e03aa9f6d21cf216f11f0f3c9e" }
+tls = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
+tls_x509 = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
+tls_aes_core = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
+tls_aes_gcm = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
+tls_chacha = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
+tls_chacha20_poly1305 = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
+tls_hkdf = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
+tls_hmac = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "1e686ac28e6f47ae6e690b2c543cbc753742cbf3" }
 
 [profile.release]
 overflow-checks = true

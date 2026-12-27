@@ -1063,6 +1063,98 @@ fn a_close_during_the_handshake_reaches_the_server() {
     ));
 }
 
+/// A server that closes before the client's address is validated sends its
+/// CONNECTION_CLOSE within three times what came, as all else (RFC 9000, 8.1), and answers
+/// fewer and fewer of the datagrams that come after: anybody can send those, with the
+/// client's address and a few bytes each.
+#[test]
+fn a_closing_server_keeps_to_three_times_and_answers_less_and_less() {
+    let mut net = Net::new(52, CALM);
+    let now = net.now;
+    let mut received = 0;
+    while let Some(datagram) = net.client.connection.transmit(now) {
+        received += datagram.len();
+        net.deliver(true, datagram);
+    }
+    net.pump();
+    // A long chain of certificates, which takes all that it may send.
+    net.server().send_crypto(Level::Handshake, &[0xcc; 20_000]);
+    let mut sent = 0;
+    while let Some(datagram) = net.server().transmit(now) {
+        sent += datagram.len();
+    }
+    assert!(sent <= 3 * received && sent > 2 * received);
+    // TLS refuses the client, say.
+    net.server()
+        .close(codes::CRYPTO_ERROR + 42, false, b"", now);
+    let mut tiny = vec![0x40];
+    tiny.extend_from_slice(net.server().local_cid().as_slice());
+    let mut answers = 0;
+    for _ in 0..1000 {
+        received += tiny.len();
+        net.deliver(true, tiny.clone());
+        while let Some(datagram) = net.server().transmit(now) {
+            sent += datagram.len();
+            answers += 1;
+        }
+        assert!(sent <= 3 * received, "{sent} bytes sent for {received}");
+    }
+    assert!((1..=11).contains(&answers), "{answers} answers");
+}
+
+/// A close goes out even when its time is over before `transmit` comes, as when the
+/// time that `close` was given is that of the last datagram, long ago.
+#[test]
+fn a_close_goes_out_even_after_its_time() {
+    let mut net = Net::new(53, CALM);
+    net.handshake();
+    let then = net.now;
+    let now = then + 20_000_000;
+    net.client.connection.close(5, true, b"", then);
+    net.client.connection.tick(now);
+    assert!(!net.client.connection.is_closed());
+    let close = net.client.connection.transmit(now).expect("the close");
+    net.now = now;
+    net.launch(true, close);
+    // Then it ends, and the server hears of it.
+    let limit = now + 2_000_000;
+    net.run_until(limit, &|net| {
+        net.client.connection.is_closed() && net.server.as_ref().unwrap().connection.is_closing()
+    });
+    assert!(net.client.connection.is_closed());
+    assert!(matches!(
+        net.server().ending(),
+        Some(Ending::Peer { code: 5, .. })
+    ));
+}
+
+/// A Retry from the connection id that the client sent its Initial to is dropped
+/// (RFC 9000, 17.2.5.2); one from a new id is taken.
+#[test]
+fn a_retry_from_the_same_connection_id_is_dropped() {
+    let mut net = Net::new(55, CALM);
+    let now = net.now;
+    while net.client.connection.transmit(now).is_some() {}
+    let original = net.client.connection.original_dcid();
+    let local = net.client.connection.local_cid();
+    let retry = |scid: &ConnectionId| {
+        let mut retry = quic_wire::retry_body(&local, scid, b"token", 0);
+        let tag = quic_crypto::retry_tag(original.as_slice(), &retry);
+        retry.extend_from_slice(&tag);
+        retry
+    };
+    net.client.connection.receive(&retry(&original), now);
+    assert!(net.client.connection.transmit(now).is_none());
+    let fresh = ConnectionId::new(&[9; 8]).unwrap();
+    net.client.connection.receive(&retry(&fresh), now);
+    let again = net
+        .client
+        .connection
+        .transmit(now)
+        .expect("the Initial again");
+    assert_eq!(&again[5..14], &[&[8u8][..], &[9; 8]].concat()[..]);
+}
+
 /// A 1-RTT packet of the client with these frames, as only the client could send it.
 fn forge(net: &mut Net, frames: &[quic_wire::Frame], number: u64) -> Vec<u8> {
     let keys = quic_crypto::Keys::new(SUITE, &DATA_SECRETS.0).unwrap();
@@ -1075,6 +1167,29 @@ fn forge(net: &mut Net, frames: &[quic_wire::Frame], number: u64) -> Vec<u8> {
     }
     bytes.resize(bytes.len().max(40), 0);
     keys.seal(bytes, number_at, 4, number).unwrap()
+}
+
+/// Past the integrity limit of its keys, a connection takes no more forgeries and ends
+/// with AEAD_LIMIT_REACHED (RFC 9001, 6.6).
+#[test]
+fn too_many_forgeries_end_the_connection() {
+    let mut net = Net::new(54, CALM);
+    net.handshake();
+    net.server().add_failures(SUITE.integrity_limit() - 1);
+    let mut forged = forge(&mut net, &[quic_wire::Frame::Ping], 1_000);
+    let last = forged.len() - 1;
+    forged[last] ^= 1;
+    let now = net.now;
+    net.server().receive(&forged, now);
+    assert!(!net.server().is_closing());
+    net.server().receive(&forged, now);
+    assert_eq!(
+        net.server().ending(),
+        Some(&Ending::Local {
+            code: codes::AEAD_LIMIT_REACHED,
+            application: false
+        })
+    );
 }
 
 fn refused_with(frames: &[quic_wire::Frame], code: u64) {

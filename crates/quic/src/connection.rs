@@ -195,6 +195,10 @@ pub struct Connection {
     /// The frame and the levels to close with, and whether it has to be sent.
     close_frame: Option<Frame>,
     close_wanted: bool,
+    /// How many datagrams came while closing, and whether a CONNECTION_CLOSE was made to
+    /// be sent, or had a time of its own to be.
+    closing_received: u64,
+    close_tried: bool,
     events: Vec<Event>,
     told_closed: bool,
 }
@@ -292,6 +296,8 @@ impl Connection {
             path_responses: Vec::new(),
             close_frame: None,
             close_wanted: false,
+            closing_received: 0,
+            close_tried: false,
             events: Vec::new(),
             told_closed: false,
         }
@@ -368,6 +374,14 @@ impl Connection {
     /// Whether nothing more will happen on it.
     pub fn is_closed(&self) -> bool {
         self.state == State::Closed
+    }
+
+    /// Counts packets as if they had failed to open, since a test can't send 2^52.
+    #[cfg(test)]
+    pub(crate) fn add_failures(&mut self, count: u64) {
+        if let Some(phases) = self.phases.as_mut() {
+            phases.failures = phases.failures.saturating_add(count);
+        }
     }
 
     /// Whether it is closing or closed.
@@ -590,8 +604,15 @@ impl Connection {
         match self.state {
             State::Closed | State::Draining(_) => return,
             State::Closing(_) => {
-                // It only answers with its CONNECTION_CLOSE again.
-                self.close_wanted = true;
+                // It only answers with its CONNECTION_CLOSE again, and only to the first,
+                // second, fourth, eighth... datagram, as RFC 9000, 10.2.1 asks to limit
+                // them, and a datagram of a few bytes can bring one of a hundred.
+                self.bytes_received = self.bytes_received.saturating_add(datagram.len() as u64);
+                self.closing_received = self.closing_received.saturating_add(1);
+                let count = self.closing_received;
+                if count & count.saturating_sub(1) == 0 {
+                    self.close_wanted = true;
+                }
                 return;
             }
             State::Open => {}
@@ -672,10 +693,12 @@ impl Connection {
     }
 
     fn on_retry(&mut self, scid: ConnectionId, token: &[u8], body: &[u8], tag: &[u8; 16]) {
+        // Also one from the id that the Initial went to (RFC 9000, 17.2.5.2).
         if !self.is_client
             || self.retry_scid.is_some()
             || self.got_server_packet
             || token.is_empty()
+            || scid == self.original_dcid
         {
             return;
         }
@@ -718,6 +741,12 @@ impl Connection {
             return Ok(false);
         }
         let Some(payload_and_number) = self.unprotect(level, packet) else {
+            // Past the integrity limit, forgeries could get through (RFC 9001, 6.6).
+            if let Some(phases) = &self.phases {
+                if phases.failures > phases.read.suite.integrity_limit() {
+                    return Err(fault(AEAD_LIMIT_REACHED));
+                }
+            }
             return Ok(false);
         };
         let (first, number, payload) = payload_and_number;
@@ -1663,6 +1692,13 @@ impl Connection {
     pub fn tick(&mut self, now: u64) {
         match self.state {
             State::Closed => return,
+            // A close whose time is over before `transmit` could send it gets a time of its
+            // own: the time that `close` was given may be older than this one.
+            State::Closing(until) if now >= until && !self.close_tried => {
+                self.close_tried = true;
+                self.state = State::Closing(now.saturating_add(self.three_probes()));
+                return;
+            }
             State::Closing(until) | State::Draining(until) => {
                 if now >= until {
                     self.state = State::Closed;
@@ -1747,7 +1783,18 @@ impl Connection {
                     return None;
                 }
                 self.close_wanted = false;
-                return self.close_datagram(now);
+                self.close_tried = true;
+                let datagram = self.close_datagram(now)?;
+                // Before the address is validated, also the close keeps to three times what
+                // came (RFC 9000, 8.1).
+                let size = datagram.len() as u64;
+                if !self.address_validated
+                    && self.bytes_sent.saturating_add(size) > self.bytes_received.saturating_mul(3)
+                {
+                    return None;
+                }
+                self.bytes_sent = self.bytes_sent.saturating_add(size);
+                return Some(datagram);
             }
             State::Open => {}
         }
