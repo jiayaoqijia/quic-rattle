@@ -1128,6 +1128,33 @@ fn a_close_goes_out_even_after_its_time() {
     ));
 }
 
+/// A Retry from the connection id that the client sent its Initial to is dropped
+/// (RFC 9000, 17.2.5.2); one from a new id is taken.
+#[test]
+fn a_retry_from_the_same_connection_id_is_dropped() {
+    let mut net = Net::new(55, CALM);
+    let now = net.now;
+    while net.client.connection.transmit(now).is_some() {}
+    let original = net.client.connection.original_dcid();
+    let local = net.client.connection.local_cid();
+    let retry = |scid: &ConnectionId| {
+        let mut retry = quic_wire::retry_body(&local, scid, b"token", 0);
+        let tag = quic_crypto::retry_tag(original.as_slice(), &retry);
+        retry.extend_from_slice(&tag);
+        retry
+    };
+    net.client.connection.receive(&retry(&original), now);
+    assert!(net.client.connection.transmit(now).is_none());
+    let fresh = ConnectionId::new(&[9; 8]).unwrap();
+    net.client.connection.receive(&retry(&fresh), now);
+    let again = net
+        .client
+        .connection
+        .transmit(now)
+        .expect("the Initial again");
+    assert_eq!(&again[5..14], &[&[8u8][..], &[9; 8]].concat()[..]);
+}
+
 /// A 1-RTT packet of the client with these frames, as only the client could send it.
 fn forge(net: &mut Net, frames: &[quic_wire::Frame], number: u64) -> Vec<u8> {
     let keys = quic_crypto::Keys::new(SUITE, &DATA_SECRETS.0).unwrap();

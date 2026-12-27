@@ -693,10 +693,12 @@ impl Connection {
     }
 
     fn on_retry(&mut self, scid: ConnectionId, token: &[u8], body: &[u8], tag: &[u8; 16]) {
+        // Also one from the id that the Initial went to (RFC 9000, 17.2.5.2).
         if !self.is_client
             || self.retry_scid.is_some()
             || self.got_server_packet
             || token.is_empty()
+            || scid == self.original_dcid
         {
             return;
         }
