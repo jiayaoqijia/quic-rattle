@@ -3,7 +3,7 @@
 // connection ids come from the caller, and so does TLS, which gets the CRYPTO data of each
 // level and gives back secrets.
 
-use crate::recovery::{Congestion, GRANULARITY, PACKET_THRESHOLD, Rtt};
+use crate::recovery::{Congestion, GRANULARITY, Rtt};
 use crate::space::{Level, MOST_SENT, Record, Sent, Space};
 use crate::stream::Stream;
 use quic_crypto::{Keys, Suite, initial_keys, retry_tag, same};
@@ -11,6 +11,7 @@ use quic_wire::codes::*;
 use quic_wire::{
     Ack, ConnectionId, Frame, Kind, Packet, Params, Protected, read_frames, read_packet,
 };
+use std::collections::VecDeque;
 
 /// The most CRYPTO data of one level that may wait to be read, beyond what was read.
 pub const MOST_CRYPTO: u64 = 64 * 1024;
@@ -210,16 +211,6 @@ fn level_of(kind: Kind) -> Option<Level> {
         Kind::Short => Some(Level::Application),
         Kind::ZeroRtt => None,
     }
-}
-
-/// Whether some range of an ACK frame has this number.
-fn acks(ack: &Ack, number: u64) -> bool {
-    for &(low, high) in &ack.ranges {
-        if low <= number && number <= high {
-            return true;
-        }
-    }
-    false
 }
 
 impl Connection {
@@ -715,13 +706,13 @@ impl Connection {
         self.initial.write = Some(client);
         self.initial.read = Some(server);
         let mut bytes = 0u64;
-        for sent in &self.initial.sent {
+        for sent in self.initial.sent.iter() {
             if sent.in_flight {
                 bytes = bytes.saturating_add(sent.size);
             }
         }
         self.congestion.on_dropped(bytes);
-        self.initial.sent = Vec::new();
+        self.initial.sent = VecDeque::new();
         self.initial.loss_time = None;
         self.initial.crypto_out.resend_all();
     }
@@ -1331,15 +1322,7 @@ impl Connection {
         };
         let confirmed = self.handshake_confirmed;
         let space = self.space_mut(level);
-        let all = std::mem::take(&mut space.sent);
-        let mut acked = Vec::new();
-        for sent in all {
-            if acks(ack, sent.number) {
-                acked.push(sent);
-            } else {
-                space.sent.push(sent);
-            }
-        }
+        let acked = space.take_acked(ack);
         if acked.is_empty() {
             return Ok(());
         }
@@ -1495,33 +1478,7 @@ impl Connection {
             .saturating_add(MAX_ACK_DELAY)
             .saturating_mul(3);
         let measured = self.rtt.measured;
-        let space = self.space_mut(level);
-        space.loss_time = None;
-        let Some(largest) = space.largest_acked else {
-            return;
-        };
-        let all = std::mem::take(&mut space.sent);
-        let mut lost = Vec::new();
-        let mut loss_time: Option<u64> = None;
-        for sent in all {
-            if sent.number > largest {
-                space.sent.push(sent);
-                continue;
-            }
-            let old = sent.time.saturating_add(delay) <= now;
-            let behind = largest >= sent.number.saturating_add(PACKET_THRESHOLD);
-            if old || behind {
-                lost.push(sent);
-            } else {
-                let when = sent.time.saturating_add(delay);
-                loss_time = Some(match loss_time {
-                    Some(earlier) => earlier.min(when),
-                    None => when,
-                });
-                space.sent.push(sent);
-            }
-        }
-        space.loss_time = loss_time;
+        let lost = self.space_mut(level).take_lost(delay, now);
         if lost.is_empty() {
             return;
         }
@@ -1734,7 +1691,7 @@ impl Connection {
                     // (RFC 9002, 6.2.4), such as a HANDSHAKE_DONE, and not only a PING.
                     let mut again: Vec<Record> = Vec::new();
                     let mut packets = 0;
-                    for sent in &space.sent {
+                    for sent in space.sent.iter() {
                         if sent.eliciting && packets < 2 {
                             packets += 1;
                             again.extend_from_slice(&sent.records);
@@ -2239,7 +2196,7 @@ impl Connection {
         if draft.eliciting {
             space.last_eliciting = Some(now);
         }
-        space.sent.push(Sent {
+        space.sent.push_back(Sent {
             number: draft.number,
             time: now,
             size,
@@ -2356,9 +2313,9 @@ impl Connection {
             return None;
         }
         // The close needs no acknowledgement, and nothing else is sent.
-        self.initial.sent = Vec::new();
-        self.handshake.sent = Vec::new();
-        self.data.sent = Vec::new();
+        self.initial.sent = VecDeque::new();
+        self.handshake.sent = VecDeque::new();
+        self.data.sent = VecDeque::new();
         Some(datagram)
     }
 }

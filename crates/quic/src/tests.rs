@@ -1477,3 +1477,381 @@ fn a_side_that_only_receives_can_still_send() {
     net.run_until(until, &|_| false);
     assert!(net.to_server - to_server <= 2 && net.to_client - to_client <= 2);
 }
+
+/// A peer's datagrams full of small frames, which `forge` can't hold in one call.
+fn forge_all(net: &mut Net, frames: &[quic_wire::Frame], number: u64) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    for some in frames.chunks(150) {
+        out.push(forge(net, some, number + out.len() as u64));
+    }
+    out
+}
+
+/// How long the server takes for datagrams, without what making them takes.
+fn time_of(net: &mut Net, datagrams: &[Vec<u8>]) -> std::time::Duration {
+    let now = net.now;
+    let start = std::time::Instant::now();
+    for datagram in datagrams {
+        net.server().receive(datagram, now);
+        net.server().take_events();
+    }
+    let time = start.elapsed();
+    assert!(!net.server().is_closing(), "{:?}", net.server().ending());
+    time
+}
+
+/// Limits like those of a node.
+fn node_config() -> Config {
+    Config {
+        stream_window: 1 << 20,
+        connection_window: 4 << 20,
+        most_streams: 128,
+        ..config()
+    }
+}
+
+#[test]
+fn bytes_in_order_cost_no_more_with_more_waiting() {
+    use quic_wire::Frame;
+    let byte = |offset: u64| Frame::Stream {
+        id: 0,
+        offset,
+        data: vec![offset as u8],
+        fin: false,
+    };
+    // Each byte moved all that waited behind the gap, which took over ten seconds here. Now
+    // all of them take a small part of one.
+    let mut net = Net::with_config(72, CALM, node_config());
+    net.handshake();
+    let waiting: Vec<Vec<u8>> = (0..16)
+        .map(|index| {
+            let frame = Frame::Stream {
+                id: 0,
+                offset: 50_000 + index * 60_000,
+                data: vec![1; 60_000],
+                fin: false,
+            };
+            forge(&mut net, &[frame], 1_000 + index)
+        })
+        .collect();
+    time_of(&mut net, &waiting);
+    let near: Vec<Frame> = (0..40_000).map(byte).collect();
+    let datagrams = forge_all(&mut net, &near, 2_000);
+    let time = time_of(&mut net, &datagrams);
+    assert!(time.as_secs() < 2, "{time:?}");
+}
+
+#[test]
+fn far_bytes_of_streams_that_end_at_once_cost_little() {
+    use quic_wire::Frame;
+    // Each such byte filled a window with zeros.
+    let mut net = Net::with_config(73, CALM, node_config());
+    net.handshake();
+    let mut incoming = crate::incoming::Incoming::new();
+    assert_eq!(incoming.insert((1 << 20) - 1, &[1], false, 1 << 20), Ok(()));
+    assert_eq!(incoming.blocks.len(), 1);
+    assert_eq!(incoming.blocks[0].bytes.len(), crate::incoming::BLOCK);
+    // A piece without bytes takes no room, wherever it is.
+    let mut incoming = crate::incoming::Incoming::new();
+    assert_eq!(incoming.insert(1 << 19, &[], false, 1 << 20), Ok(()));
+    assert_eq!(incoming.highest(), 1 << 19);
+    assert!(incoming.blocks.is_empty() && incoming.got.is_empty());
+    // Nothing is left of a stream that was cut off.
+    assert_eq!(incoming.insert(0, &[1; 10], false, 1 << 20), Ok(()));
+    assert_eq!(
+        incoming.insert(1 << 19, &[1; 10_000], false, 1 << 20),
+        Ok(())
+    );
+    incoming.clear();
+    assert!(incoming.blocks.is_empty() && incoming.got.is_empty());
+    assert!(incoming.take().is_empty());
+    // The windows are free again once the streams are reset.
+    let mut frames = Vec::new();
+    for index in 0..128 {
+        frames.push(Frame::Stream {
+            id: index * 4,
+            offset: (1 << 20) - 1,
+            data: vec![1],
+            fin: false,
+        });
+        frames.push(Frame::ResetStream {
+            id: index * 4,
+            code: 0,
+            final_size: 1 << 20,
+        });
+    }
+    let datagrams = forge_all(&mut net, &frames, 1_000);
+    time_of(&mut net, &datagrams);
+}
+
+#[test]
+fn pieces_at_random_come_out_as_they_were() {
+    use crate::incoming::{BLOCK, Incoming};
+    const SIZE: usize = 40_000;
+    let content: Vec<u8> = (0..SIZE)
+        .map(|i| (i % 251) as u8 ^ (i / 251) as u8)
+        .collect();
+    let block = BLOCK as u64;
+    for seed in 0..60u64 {
+        let mut random = Random(seed * 2 + 1);
+        let mut incoming = Incoming::new();
+        let mut came = vec![false; SIZE];
+        let mut taken = 0;
+        for _ in 0..200 {
+            let any = random.next() as usize;
+            let (from, length) = match random.next() % 5 {
+                0 => (taken + any % 50, 1 + any / 64 % 200),
+                1 => (any % SIZE, 1),
+                2 => (any % SIZE, 1 + any / SIZE % 9_000),
+                3 => (
+                    (any % 10 * BLOCK + any / 16 % 3).saturating_sub(1),
+                    BLOCK * (any / 64 % 3) + any / 256 % 3,
+                ),
+                // Bytes that came already.
+                _ => (any % (taken + 1), 1 + any / SIZE % 3_000),
+            };
+            let from = from.min(SIZE);
+            let to = (from + length).min(SIZE);
+            let before: Vec<(u64, *const u8)> = incoming
+                .blocks
+                .iter()
+                .map(|block| (block.start, block.bytes.as_ptr()))
+                .collect();
+            let result = incoming.insert(from as u64, &content[from..to], to == SIZE, SIZE as u64);
+            assert_eq!(result, Ok(()));
+            came[from..to].fill(true);
+            // What can be read ends at the first gap.
+            let next = (taken..SIZE).find(|at| !came[*at]).unwrap_or(SIZE);
+            if random.chance(70) {
+                assert_eq!(incoming.take(), &content[taken..next], "seed {seed}");
+                taken = next;
+                assert_eq!(incoming.read(), taken as u64);
+            }
+            // There are blocks where bytes wait behind it, and nowhere else, and those that
+            // were there haven't moved.
+            let mut places: Vec<u64> = (next..SIZE)
+                .filter(|at| came[*at])
+                .map(|at| at as u64 / block * block)
+                .collect();
+            places.dedup();
+            let starts: Vec<u64> = incoming.blocks.iter().map(|block| block.start).collect();
+            assert_eq!(starts, places, "seed {seed}");
+            for block in &incoming.blocks {
+                assert_eq!(block.bytes.len(), BLOCK);
+                if let Some((_, pointer)) = before.iter().find(|old| old.0 == block.start) {
+                    assert_eq!(*pointer, block.bytes.as_ptr());
+                }
+            }
+            let runs = (next..SIZE).filter(|at| came[*at] && !came[*at - 1]);
+            assert_eq!(incoming.got.count(), runs.count(), "seed {seed}");
+        }
+        // The rest, and then the end.
+        assert_eq!(incoming.insert(0, &content, true, SIZE as u64), Ok(()));
+        assert!(!incoming.is_done() || taken == SIZE);
+        assert_eq!(incoming.take(), &content[taken..]);
+        assert!(incoming.is_done() && incoming.blocks.is_empty() && incoming.got.is_empty());
+        assert!(incoming.take().is_empty());
+    }
+}
+
+#[test]
+fn a_stream_may_have_so_many_gaps_and_no_more() {
+    use crate::incoming::{Incoming, MOST_GAPS};
+    let mut incoming = Incoming::new();
+    let limit = 1 << 20;
+    // From the highest down, so that each new range goes before all others.
+    for index in (0..MOST_GAPS as u64).rev() {
+        let offset = 100_000 + 2 * index;
+        assert_eq!(
+            incoming.insert(offset, &[offset as u8], false, limit),
+            Ok(())
+        );
+    }
+    // Bytes in order, and those that came already, need no more of them.
+    for offset in 0..1_000 {
+        assert_eq!(incoming.insert(offset, &[7], false, limit), Ok(()));
+        assert_eq!(
+            incoming.insert(100_000 + 2 * offset, &[1], false, limit),
+            Ok(())
+        );
+    }
+    assert_eq!(incoming.take(), vec![7; 1_000]);
+    assert_eq!(incoming.got.count(), MOST_GAPS);
+    // One gap less, and there is room for another.
+    assert_eq!(incoming.insert(100_001, &[1], false, limit), Ok(()));
+    assert_eq!(incoming.insert(90_000, &[1], false, limit), Ok(()));
+    assert_eq!(
+        incoming.insert(95_000, &[1], false, limit),
+        Err(codes::PROTOCOL_VIOLATION)
+    );
+}
+
+#[test]
+fn ranges_at_random_hold_what_was_put_in() {
+    use crate::ranges::Ranges;
+    const SIZE: u64 = 300;
+    for seed in 0..200u64 {
+        let mut random = Random(seed * 2 + 1);
+        let mut ranges = Ranges::new();
+        let mut held = vec![false; SIZE as usize];
+        for _ in 0..200 {
+            let at = random.next() % SIZE;
+            match random.next() % 12 {
+                0 => {
+                    ranges.remove_below(at / 8);
+                    held[..(at / 8) as usize].fill(false);
+                }
+                1 => {
+                    let lowest = held.iter().position(|is| *is);
+                    let expected = lowest.map(|low| {
+                        let rest = held[low..].iter().position(|is| !*is);
+                        (
+                            low as u64,
+                            rest.map_or(SIZE, |length| (low + length) as u64),
+                        )
+                    });
+                    assert_eq!(ranges.lowest(), expected);
+                    assert_eq!(ranges.pop_lowest(), expected);
+                    if let Some((low, high)) = expected {
+                        held[low as usize..high as usize].fill(false);
+                    }
+                }
+                kind => {
+                    let most = if kind < 9 { 3 } else { 40 };
+                    let end = (at + random.next() % most).min(SIZE);
+                    ranges.insert(at, end);
+                    held[at as usize..end as usize].fill(true);
+                }
+            }
+            // The ranges are the runs, so they are in order and don't touch.
+            let mut runs = Vec::new();
+            for number in 0..SIZE {
+                let is_held = held[number as usize];
+                assert_eq!(ranges.contains(number), is_held);
+                if is_held && (number == 0 || !held[number as usize - 1]) {
+                    runs.push((number, number));
+                }
+                if let (true, Some(run)) = (is_held, runs.last_mut()) {
+                    run.1 = number + 1;
+                }
+            }
+            assert_eq!(ranges.list(), &runs[..], "seed {seed}");
+        }
+    }
+}
+
+#[test]
+fn a_change_of_one_range_leaves_the_others_in_place() {
+    use crate::ranges::Ranges;
+    let mut ranges = Ranges::new();
+    for index in 0..1_000 {
+        ranges.insert(10 * index + 5, 10 * index + 6);
+    }
+    let pointer = ranges.list.as_ptr();
+    // Each grows down and up, some become one, and the lowest are taken out.
+    for index in 0..1_000 {
+        ranges.insert(10 * index + 4, 10 * index + 5);
+        ranges.insert(10 * index + 5, 10 * index + 8);
+    }
+    ranges.insert(4_000, 6_000);
+    ranges.remove_below(2_000);
+    ranges.remove_below(2_005);
+    assert_eq!(ranges.lowest(), Some((2_005, 2_008)));
+    assert_eq!(ranges.count(), 200 + 1 + 400);
+    assert_eq!(pointer, ranges.list.as_ptr());
+}
+
+/// Packets in flight with these numbers, one each millisecond.
+fn in_flight(numbers: std::ops::Range<u64>) -> crate::space::Space {
+    let mut space = crate::space::Space::new();
+    for number in numbers {
+        space.sent.push_back(crate::space::Sent {
+            number,
+            time: number * 1_000,
+            size: 100,
+            eliciting: true,
+            in_flight: true,
+            records: Vec::new(),
+        });
+    }
+    space
+}
+
+fn numbers<'a>(packets: impl IntoIterator<Item = &'a crate::space::Sent>) -> Vec<u64> {
+    packets.into_iter().map(|sent| sent.number).collect()
+}
+
+#[test]
+fn packets_are_acknowledged_and_lost_at_random_as_they_should() {
+    for seed in 0..300u64 {
+        let mut random = Random(seed * 2 + 1);
+        let mut space = in_flight(20..220);
+        let mut left: Vec<u64> = (20..220).collect();
+        let mut largest: Option<u64> = None;
+        for _ in 0..40 {
+            // From the largest range down, as in the frame, with gaps between them.
+            let mut ranges = Vec::new();
+            let mut top = random.next() % 240;
+            for _ in 0..1 + random.next() % 6 {
+                let low = top.saturating_sub(random.next() % 4);
+                ranges.push((low, top));
+                let Some(next) = low.checked_sub(2 + random.next() % 8) else {
+                    break;
+                };
+                top = next;
+            }
+            let ack = quic_wire::Ack {
+                ranges: ranges.clone(),
+                delay: 0,
+                ecn: None,
+            };
+            let has = |number: &u64| ranges.iter().any(|(a, b)| a <= number && number <= b);
+            let acked: Vec<u64> = left.iter().copied().filter(has).collect();
+            left.retain(|number| !has(number));
+            assert_eq!(numbers(&space.take_acked(&ack)), acked, "seed {seed}");
+            assert_eq!(numbers(&space.sent), left, "seed {seed}");
+            if acked.is_empty() {
+                continue;
+            }
+            largest = largest.max(Some(ranges[0].1));
+            space.largest_acked = largest;
+            let largest = largest.unwrap();
+            // Each was sent a millisecond after the one before.
+            let now = largest * 1_000 + random.next() % 3_000;
+            let delay = random.next() % 9_000;
+            let is_lost = |number: &u64| {
+                *number <= largest && (*number + 3 <= largest || number * 1_000 + delay <= now)
+            };
+            let lost: Vec<u64> = left.iter().copied().filter(is_lost).collect();
+            left.retain(|number| !is_lost(number));
+            assert_eq!(numbers(&space.take_lost(delay, now)), lost, "seed {seed}");
+            assert_eq!(numbers(&space.sent), left, "seed {seed}");
+            let next = left.iter().find(|number| **number <= largest);
+            assert_eq!(space.loss_time, next.map(|number| number * 1_000 + delay));
+        }
+    }
+}
+
+#[test]
+fn acknowledgements_cost_no_more_with_more_in_flight() {
+    use quic_wire::{Ack, Frame};
+    let mut net = Net::with_config(74, CALM, node_config());
+    net.handshake();
+    // Packets of ACK frames alone wait too, until the peer acknowledges them.
+    for number in 0..8_000 {
+        let ping = forge(&mut net, &[Frame::Ping], 1_000 + number);
+        let now = net.now;
+        net.server().receive(&ping, now);
+        while net.server().transmit(now).is_some() {}
+    }
+    // The same acknowledgement again and again moved all of them each time, which took five
+    // seconds here. Now it takes a small part of one.
+    let ack = Frame::Ack(Ack {
+        ranges: vec![(0, 0)],
+        delay: 0,
+        ecn: None,
+    });
+    let datagrams = forge_all(&mut net, &vec![ack; 100_000], 10_000);
+    let time = time_of(&mut net, &datagrams);
+    assert!(time.as_secs() < 2, "{time:?}");
+}

@@ -1,10 +1,13 @@
 // Sets of numbers kept as ranges that don't touch, from the lowest up: the packet numbers
-// that came, and the bytes of a stream that came or were acknowledged.
+// that came, and the bytes of a stream that came or were acknowledged. There can be a
+// thousand of them, and a datagram can change them a few hundred times. So each change
+// looks its place up by halves and leaves the ranges before it alone, and those behind it
+// move only when a range comes or goes.
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Ranges {
     /// Half-open ranges `[start, end)`, the lowest first, with gaps between them.
-    list: Vec<(u64, u64)>,
+    pub(crate) list: Vec<(u64, u64)>,
 }
 
 impl Ranges {
@@ -17,28 +20,28 @@ impl Ranges {
         if start >= end {
             return;
         }
-        let mut out = Vec::new();
-        let mut low = start;
-        let mut high = end;
-        let mut placed = false;
-        for &(a, b) in &self.list {
-            if b < low {
-                out.push((a, b));
-            } else if a > high {
-                if !placed {
-                    out.push((low, high));
-                    placed = true;
-                }
-                out.push((a, b));
-            } else {
-                low = low.min(a);
-                high = high.max(b);
-            }
+        // The ranges from `first` on and before `after` touch the new one, and become one
+        // with it.
+        let first = self.list.partition_point(|range| range.1 < start);
+        let after = self.list.partition_point(|range| range.0 <= end);
+        if after <= first {
+            let place = first.min(self.list.len());
+            self.list.insert(place, (start, end));
+            return;
         }
-        if !placed {
-            out.push((low, high));
+        let high = match self.list.get(after.saturating_sub(1)) {
+            Some(last) => last.1.max(end),
+            None => end,
+        };
+        if let Some(range) = self.list.get_mut(first) {
+            range.0 = range.0.min(start);
+            range.1 = high;
         }
-        self.list = out;
+        let rest = first.saturating_add(1);
+        let after = after.min(self.list.len());
+        if rest < after {
+            self.list.drain(rest..after);
+        }
     }
 
     pub fn contains(&self, number: u64) -> bool {
@@ -52,13 +55,14 @@ impl Ranges {
 
     /// Takes out all numbers below `number`.
     pub fn remove_below(&mut self, number: u64) {
-        let mut out = Vec::new();
-        for &(a, b) in &self.list {
-            if b > number {
-                out.push((a.max(number), b));
-            }
+        let gone = self.list.partition_point(|range| range.1 <= number);
+        let gone = gone.min(self.list.len());
+        if gone > 0 {
+            self.list.drain(..gone);
         }
-        self.list = out;
+        if let Some(range) = self.list.get_mut(0) {
+            range.0 = range.0.max(number);
+        }
     }
 
     /// Takes out the lowest range.

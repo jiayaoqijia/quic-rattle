@@ -1,7 +1,12 @@
 // The receiving half of a stream, or of the CRYPTO data of one level: bytes come in any
 // order and more than once, and leave in order. Only the bytes from the first one not yet
 // read up to the highest one that came are kept, and the caller says how far that may
-// reach, so a stream never takes more memory than its window.
+// reach, so a stream never takes much more memory than its window.
+//
+// A datagram can carry a few hundred pieces of one byte, while a whole window waits behind a
+// gap. So what a piece costs depends on its own size: bytes that come in order go straight
+// to what is read next, and the others into small blocks, where they stay until the gap
+// before them is filled.
 
 use crate::ranges::Ranges;
 use quic_wire::codes::{FINAL_SIZE_ERROR, FLOW_CONTROL_ERROR, PROTOCOL_VIOLATION};
@@ -12,13 +17,27 @@ use quic_wire::codes::{FINAL_SIZE_ERROR, FLOW_CONTROL_ERROR, PROTOCOL_VIOLATION}
 /// dropped instead, since its packet is acknowledged and wouldn't be sent again.
 pub const MOST_GAPS: usize = 1024;
 
+/// How many bytes a block has: few enough that one costs little for a single byte, and
+/// enough that a window has only some hundred of them.
+pub const BLOCK: usize = 4096;
+
+/// Bytes that wait behind a gap.
+pub(crate) struct Block {
+    /// The offset of its first byte, a multiple of `BLOCK`.
+    pub(crate) start: u64,
+    /// `BLOCK` bytes. Those that haven't come are zero.
+    pub(crate) bytes: Vec<u8>,
+}
+
 pub struct Incoming {
-    /// The bytes from `read` on. Those that haven't come are zero.
-    data: Vec<u8>,
+    /// The bytes that can be read in order and that nobody took yet.
+    ready: Vec<u8>,
     /// How many bytes were taken out.
     read: u64,
-    /// Which bytes from `read` on came.
-    got: Ranges,
+    /// Which bytes came behind the first gap, and the blocks that they are in, the lowest
+    /// first. There is a block only where some of them are.
+    pub(crate) got: Ranges,
+    pub(crate) blocks: Vec<Block>,
     /// The end of the stream, once the other side says where it is.
     final_size: Option<u64>,
     /// The highest offset that came, which counts for flow control.
@@ -28,9 +47,10 @@ pub struct Incoming {
 impl Incoming {
     pub fn new() -> Incoming {
         Incoming {
-            data: Vec::new(),
+            ready: Vec::new(),
             read: 0,
             got: Ranges::new(),
+            blocks: Vec::new(),
             final_size: None,
             highest: 0,
         }
@@ -81,47 +101,104 @@ impl Incoming {
     /// Takes in bytes from `offset` on, under the same rules.
     pub fn insert(&mut self, offset: u64, bytes: &[u8], fin: bool, limit: u64) -> Result<(), u64> {
         let end = self.count(offset, bytes.len(), fin, limit)?;
-        if end <= self.read {
+        // Where the first gap begins.
+        let next = self.read.saturating_add(self.ready.len() as u64);
+        let start = offset.max(next);
+        if start >= end {
             return Ok(());
         }
-        // From here, `read < end <= limit`.
-        let start = offset.max(self.read);
+        // From here, `next <= start < end <= limit`.
         let skip = start.saturating_sub(offset) as usize;
-        let at = start.saturating_sub(self.read) as usize;
-        let needed = end.saturating_sub(self.read) as usize;
-        if self.data.len() < needed {
-            self.data.resize(needed, 0);
-        }
         let Some(source) = bytes.get(skip..) else {
             return Ok(());
         };
-        let Some(target) = self.data.get_mut(at..needed) else {
+        if start == next {
+            self.ready.extend_from_slice(source);
+            self.close_gap(end);
             return Ok(());
-        };
-        for (place, byte) in target.iter_mut().zip(source) {
-            *place = *byte;
         }
         self.got.insert(start, end);
         if self.got.count() > MOST_GAPS {
             return Err(PROTOCOL_VIOLATION);
         }
+        self.keep(start, source);
         Ok(())
+    }
+
+    /// Puts bytes from `start` on into their blocks.
+    fn keep(&mut self, start: u64, source: &[u8]) {
+        let room = BLOCK.saturating_sub((start % BLOCK as u64) as usize);
+        let (first, rest) = source.split_at_checked(room).unwrap_or((source, &[]));
+        self.keep_in_block(start, first);
+        let mut at = start.saturating_add(first.len() as u64);
+        for part in rest.chunks(BLOCK) {
+            self.keep_in_block(at, part);
+            at = at.saturating_add(part.len() as u64);
+        }
+    }
+
+    /// Puts bytes from `at` on that lie in one block there.
+    fn keep_in_block(&mut self, at: u64, source: &[u8]) {
+        let within = at % BLOCK as u64;
+        let start = at.saturating_sub(within);
+        let place = self.blocks.partition_point(|block| block.start < start);
+        let is_there = match self.blocks.get(place) {
+            Some(block) => block.start == start,
+            None => false,
+        };
+        if !is_there {
+            let place = place.min(self.blocks.len());
+            let bytes = vec![0; BLOCK];
+            self.blocks.insert(place, Block { start, bytes });
+        }
+        let Some(block) = self.blocks.get_mut(place) else {
+            return;
+        };
+        let Some(target) = block.bytes.get_mut(within as usize..) else {
+            return;
+        };
+        for (place, byte) in target.iter_mut().zip(source) {
+            *place = *byte;
+        }
+    }
+
+    /// All bytes before `next` can be read now, and so can those that came before and follow
+    /// without a gap. Then the blocks go that none of the others that wait are in.
+    fn close_gap(&mut self, next: u64) {
+        self.got.remove_below(next);
+        if let Some((low, high)) = self.got.lowest() {
+            if low <= next {
+                for block in &self.blocks {
+                    if block.start >= high {
+                        break;
+                    }
+                    let from = next.saturating_sub(block.start) as usize;
+                    let to = high.saturating_sub(block.start).min(BLOCK as u64) as usize;
+                    if let Some(part) = block.bytes.get(from..to) {
+                        self.ready.extend_from_slice(part);
+                    }
+                }
+                self.got.remove_below(high);
+            }
+        }
+        let size = BLOCK as u64;
+        let waiting = match self.got.lowest() {
+            Some((low, _)) => low,
+            None => u64::MAX,
+        };
+        let gone = self
+            .blocks
+            .partition_point(|block| block.start.saturating_add(size) <= waiting);
+        let gone = gone.min(self.blocks.len());
+        if gone > 0 {
+            self.blocks.drain(..gone);
+        }
     }
 
     /// Takes the bytes that can be read in order now.
     pub fn take(&mut self) -> Vec<u8> {
-        let Some((low, high)) = self.got.lowest() else {
-            return Vec::new();
-        };
-        if low > self.read {
-            return Vec::new();
-        }
-        let count = high.saturating_sub(self.read) as usize;
-        let count = count.min(self.data.len());
-        let rest = self.data.split_off(count);
-        let out = std::mem::replace(&mut self.data, rest);
-        self.read = self.read.saturating_add(count as u64);
-        self.got.remove_below(self.read);
+        let out = std::mem::take(&mut self.ready);
+        self.read = self.read.saturating_add(out.len() as u64);
         out
     }
 
@@ -134,7 +211,8 @@ impl Incoming {
 
     /// Forgets what came, after a reset.
     pub fn clear(&mut self) {
-        self.data = Vec::new();
+        self.ready = Vec::new();
         self.got = Ranges::new();
+        self.blocks = Vec::new();
     }
 }
