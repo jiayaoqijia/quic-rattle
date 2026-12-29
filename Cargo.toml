@@ -15,10 +15,10 @@ publish = false
 # libp2p and TLS at the commits that eth-cl-rattle has, so that both share their types.
 # MODULE.bazel names the same ones.
 [workspace.dependencies]
-multistream = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3eee2c5c2807aa71b0dbd2e90396d33e681a5f68" }
-identify = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3eee2c5c2807aa71b0dbd2e90396d33e681a5f68" }
-p2p_address = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3eee2c5c2807aa71b0dbd2e90396d33e681a5f68" }
-p2p_connection = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "3eee2c5c2807aa71b0dbd2e90396d33e681a5f68" }
+multistream = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "c647401d01e52a1704e558058ee1db4d1085302a" }
+identify = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "c647401d01e52a1704e558058ee1db4d1085302a" }
+p2p_address = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "c647401d01e52a1704e558058ee1db4d1085302a" }
+p2p_connection = { git = "https://github.com/jiayaoqijia/libp2p-rattle", rev = "c647401d01e52a1704e558058ee1db4d1085302a" }
 tls = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "2a4b54215bdae9cc227d66b250c2accefc1441f9" }
 tls_x509 = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "2a4b54215bdae9cc227d66b250c2accefc1441f9" }
 tls_aes_core = { git = "https://github.com/jiayaoqijia/tls-rattle", rev = "2a4b54215bdae9cc227d66b250c2accefc1441f9" }
