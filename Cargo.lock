@@ -5,12 +5,12 @@ version = 4
 [[package]]
 name = "chacha20_poly1305"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 
 [[package]]
 name = "identify"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 dependencies = [
  "p2p_address",
  "p2p_wire",
@@ -19,7 +19,7 @@ dependencies = [
 [[package]]
 name = "mplex"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 dependencies = [
  "p2p_wire",
 ]
@@ -27,7 +27,7 @@ dependencies = [
 [[package]]
 name = "multistream"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 dependencies = [
  "p2p_wire",
 ]
@@ -35,7 +35,7 @@ dependencies = [
 [[package]]
 name = "noise"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 dependencies = [
  "chacha20_poly1305",
  "p2p_address",
@@ -47,7 +47,7 @@ dependencies = [
 [[package]]
 name = "p2p_address"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 dependencies = [
  "p2p_secp256k1",
  "p2p_sha256",
@@ -57,7 +57,7 @@ dependencies = [
 [[package]]
 name = "p2p_connection"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 dependencies = [
  "mplex",
  "multistream",
@@ -82,17 +82,17 @@ dependencies = [
 [[package]]
 name = "p2p_secp256k1"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 
 [[package]]
 name = "p2p_sha256"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 
 [[package]]
 name = "p2p_wire"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 
 [[package]]
 name = "quic"
@@ -219,9 +219,9 @@ dependencies = [
 [[package]]
 name = "x25519"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
 
 [[package]]
 name = "yamux"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=c647401d01e52a1704e558058ee1db4d1085302a#c647401d01e52a1704e558058ee1db4d1085302a"
