@@ -18,7 +18,7 @@ local_path_override(
 bazel_dep(name = "libp2p_rattle")
 git_override(
     module_name = "libp2p_rattle",
-    commit = "289b76dfbd76e4a8c91e6b3e3ba305ecf4cbe1a9",
+    commit = "3eee2c5c2807aa71b0dbd2e90396d33e681a5f68",
     remote = "https://github.com/jiayaoqijia/libp2p-rattle.git",
 )
 
