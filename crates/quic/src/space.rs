@@ -4,8 +4,10 @@
 use crate::incoming::Incoming;
 use crate::outgoing::Outgoing;
 use crate::ranges::Ranges;
+use crate::recovery::PACKET_THRESHOLD;
 use quic_crypto::Keys;
 use quic_wire::{Ack, MOST_ACK_RANGES};
+use std::collections::VecDeque;
 
 /// The most packets of one space that wait for an acknowledgement. No more are sent until
 /// some are acknowledged or lost.
@@ -54,12 +56,23 @@ pub struct Sent {
     pub records: Vec<Record>,
 }
 
+/// Whether some range of an ACK frame has this number.
+fn acks(ack: &Ack, number: u64) -> bool {
+    for &(low, high) in &ack.ranges {
+        if low <= number && number <= high {
+            return true;
+        }
+    }
+    false
+}
+
 pub struct Space {
     pub read: Option<Keys>,
     pub write: Option<Keys>,
     pub next_number: u64,
     pub largest_acked: Option<u64>,
-    pub sent: Vec<Sent>,
+    /// The packets in flight, in the order of their numbers.
+    pub sent: VecDeque<Sent>,
     pub loss_time: Option<u64>,
     /// When the last packet that asks for an acknowledgement was sent.
     pub last_eliciting: Option<u64>,
@@ -88,7 +101,7 @@ impl Space {
             write: None,
             next_number: 0,
             largest_acked: None,
-            sent: Vec::new(),
+            sent: VecDeque::new(),
             loss_time: None,
             last_eliciting: None,
             received: Ranges::new(),
@@ -151,7 +164,7 @@ impl Space {
 
     /// The bytes of packets in flight that ask for an acknowledgement.
     pub fn has_eliciting_in_flight(&self) -> bool {
-        for sent in &self.sent {
+        for sent in self.sent.iter() {
             if sent.eliciting {
                 return true;
             }
@@ -159,17 +172,95 @@ impl Space {
         false
     }
 
+    /// Takes out the packets that an ACK frame acknowledges, in the order of their numbers.
+    ///
+    /// Most ACK frames say again what earlier ones said, and a datagram holds a few hundred
+    /// of them, while thousands of packets can be in flight. So one that acknowledges nothing
+    /// new only looks its ranges up, and any other leaves the packets after its largest alone.
+    pub fn take_acked(&mut self, ack: &Ack) -> Vec<Sent> {
+        let mut acked = Vec::new();
+        let mut any = false;
+        for &(low, high) in &ack.ranges {
+            let place = self.sent.partition_point(|sent| sent.number < low);
+            if let Some(sent) = self.sent.get(place) {
+                if sent.number <= high {
+                    any = true;
+                    break;
+                }
+            }
+        }
+        if !any {
+            return acked;
+        }
+        let mut left = Vec::new();
+        for sent in self.up_to(ack.largest()) {
+            if acks(ack, sent.number) {
+                acked.push(sent);
+            } else {
+                left.push(sent);
+            }
+        }
+        self.put_back(left);
+        acked
+    }
+
+    /// Takes out the packets that count as lost: those before the largest acknowledged one that
+    /// were sent `delay` ago, or PACKET_THRESHOLD before it (RFC 9002, 6.1). It notes when the
+    /// next of them will be. Only the last few before the largest stay, so no packet is looked
+    /// at more often than a few times.
+    pub fn take_lost(&mut self, delay: u64, now: u64) -> Vec<Sent> {
+        self.loss_time = None;
+        let mut lost = Vec::new();
+        let Some(largest) = self.largest_acked else {
+            return lost;
+        };
+        let mut left = Vec::new();
+        for sent in self.up_to(largest) {
+            let when = sent.time.saturating_add(delay);
+            let behind = largest >= sent.number.saturating_add(PACKET_THRESHOLD);
+            if when <= now || behind {
+                lost.push(sent);
+                continue;
+            }
+            self.loss_time = Some(match self.loss_time {
+                Some(earlier) => earlier.min(when),
+                None => when,
+            });
+            left.push(sent);
+        }
+        self.put_back(left);
+        lost
+    }
+
+    /// Takes out the packets with numbers up to `largest`. The others stay where they are.
+    fn up_to(&mut self, largest: u64) -> Vec<Sent> {
+        let count = self.sent.partition_point(|sent| sent.number <= largest);
+        let count = count.min(self.sent.len());
+        let mut out = Vec::new();
+        for sent in self.sent.drain(..count) {
+            out.push(sent);
+        }
+        out
+    }
+
+    /// Puts packets back that were before all others.
+    fn put_back(&mut self, packets: Vec<Sent>) {
+        for sent in packets.into_iter().rev() {
+            self.sent.push_front(sent);
+        }
+    }
+
     /// Throws its keys away, and gives how many bytes were in flight.
     pub fn discard(&mut self) -> u64 {
         let mut bytes = 0u64;
-        for sent in &self.sent {
+        for sent in self.sent.iter() {
             if sent.in_flight {
                 bytes = bytes.saturating_add(sent.size);
             }
         }
         self.read = None;
         self.write = None;
-        self.sent = Vec::new();
+        self.sent = VecDeque::new();
         self.loss_time = None;
         self.last_eliciting = None;
         self.ack_wanted = false;

@@ -5,12 +5,12 @@ version = 4
 [[package]]
 name = "chacha20_poly1305"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 
 [[package]]
 name = "identify"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 dependencies = [
  "p2p_address",
  "p2p_wire",
@@ -19,7 +19,7 @@ dependencies = [
 [[package]]
 name = "mplex"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 dependencies = [
  "p2p_wire",
 ]
@@ -27,7 +27,7 @@ dependencies = [
 [[package]]
 name = "multistream"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 dependencies = [
  "p2p_wire",
 ]
@@ -35,7 +35,7 @@ dependencies = [
 [[package]]
 name = "noise"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 dependencies = [
  "chacha20_poly1305",
  "p2p_address",
@@ -47,7 +47,7 @@ dependencies = [
 [[package]]
 name = "p2p_address"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 dependencies = [
  "p2p_secp256k1",
  "p2p_sha256",
@@ -57,7 +57,7 @@ dependencies = [
 [[package]]
 name = "p2p_connection"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 dependencies = [
  "mplex",
  "multistream",
@@ -82,17 +82,17 @@ dependencies = [
 [[package]]
 name = "p2p_secp256k1"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 
 [[package]]
 name = "p2p_sha256"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 
 [[package]]
 name = "p2p_wire"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 
 [[package]]
 name = "quic"
@@ -121,7 +121,7 @@ version = "0.1.0"
 [[package]]
 name = "tls"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 dependencies = [
  "tls_crypto",
  "tls_signatures",
@@ -132,12 +132,12 @@ dependencies = [
 [[package]]
 name = "tls_aes_core"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 
 [[package]]
 name = "tls_aes_gcm"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 dependencies = [
  "tls_aes_core",
 ]
@@ -145,17 +145,17 @@ dependencies = [
 [[package]]
 name = "tls_chacha"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 
 [[package]]
 name = "tls_chacha20_poly1305"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 
 [[package]]
 name = "tls_crypto"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 dependencies = [
  "tls_aes_core",
  "tls_aes_gcm",
@@ -170,7 +170,7 @@ dependencies = [
 [[package]]
 name = "tls_hkdf"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 dependencies = [
  "tls_hmac",
 ]
@@ -178,7 +178,7 @@ dependencies = [
 [[package]]
 name = "tls_hmac"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 dependencies = [
  "tls_sha256",
  "tls_sha512",
@@ -187,17 +187,17 @@ dependencies = [
 [[package]]
 name = "tls_sha256"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 
 [[package]]
 name = "tls_sha512"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 
 [[package]]
 name = "tls_signatures"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 dependencies = [
  "tls_sha256",
  "tls_sha512",
@@ -206,12 +206,12 @@ dependencies = [
 [[package]]
 name = "tls_x25519"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 
 [[package]]
 name = "tls_x509"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=b6923593f9ebb2a2402500255f08e79764d8267c#b6923593f9ebb2a2402500255f08e79764d8267c"
+source = "git+https://github.com/jiayaoqijia/tls-rattle?rev=2a4b54215bdae9cc227d66b250c2accefc1441f9#2a4b54215bdae9cc227d66b250c2accefc1441f9"
 dependencies = [
  "tls_signatures",
 ]
@@ -219,9 +219,9 @@ dependencies = [
 [[package]]
 name = "x25519"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"
 
 [[package]]
 name = "yamux"
 version = "0.1.0"
-source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=37ef82755605fa37f662aaa5ecb35b0a1402c4c0#37ef82755605fa37f662aaa5ecb35b0a1402c4c0"
+source = "git+https://github.com/jiayaoqijia/libp2p-rattle?rev=3eee2c5c2807aa71b0dbd2e90396d33e681a5f68#3eee2c5c2807aa71b0dbd2e90396d33e681a5f68"

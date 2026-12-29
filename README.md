@@ -67,6 +67,7 @@ cargo test --release
 | ✅ | Handshakes and streams in a simulated network that drops up to 40% of the datagrams, repeats and reorders them, delays them by up to 70 ms and damages some, with 600 seeds and more | `quic` |
 | ✅ | Damaged copies of real packets, made-up datagrams, a flood of Initials (answered with Retries), unknown versions, tokens for another address | `quic` |
 | ✅ | Memory under floods of small frames and of pieces out of order, flow control, the most streams a peer may open, a peer that breaks the rules | `quic` |
+| ✅ | A small frame costs no more with a whole window waiting behind a gap, or with thousands of packets in flight. Pieces, ranges and acknowledgements at random against simple models | `quic` |
 | ✅ | Certificates of libp2p, also wrong ones and those of the wrong node, protocols on streams, and a side that stops reading | `p2p_quic` |
 | ✅ | Lighthouse, Prysm, Teku, Nimbus, Lodestar and Grandine in a private network: each handshake was done, identify was answered by Prysm, Teku, Nimbus and Lodestar, and Teku answered pings | `crates/p2p_quic/examples/probe.rs` |
 
